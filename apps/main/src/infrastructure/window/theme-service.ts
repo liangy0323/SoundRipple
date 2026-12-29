@@ -6,7 +6,7 @@ import { logDiagnostic } from '@/infrastructure/logging';
 import { persistThemeMode, readThemeMode } from '@/infrastructure/storage';
 
 /**
- * 在创建窗口前应用本地偏好，返回与渲染端首屏一致的主题。无有效偏好时使用默认深色。
+ * 在创建窗口前应用本地偏好，返回与渲染端首屏一致的主题。无有效偏好时使用共享默认值。
  */
 export const applyInitialTheme = (): ThemeMode => {
   const saved = readThemeMode();

@@ -25,7 +25,7 @@
     <template #footer>
       <base-button @click="isOpen = false">取消</base-button>
       <base-button variant="primary" :disabled="!canSave" @click="handleSave">{{
-        props.episode ? '保存' : '创建'
+        props.drama ? '保存' : '创建'
       }}</base-button>
     </template>
   </base-dialog>
@@ -34,7 +34,7 @@
 <script setup lang="ts">
 import NovelCover from '@/components/business/novel-cover/index.vue';
 import { COVER_PRESETS } from '@/constants';
-import type { CoverPreset, CreationMode, RecentEpisode } from '@/types';
+import type { CoverPreset, CreationMode, Drama } from '@/types';
 
 const isOpen = defineModel<boolean>({ required: true });
 
@@ -47,9 +47,9 @@ interface Props {
    */
   mode: CreationMode;
   /**
-   * 编辑资料时保留原单集标识和音频状态。
+   * 编辑资料或向空作品添加首集时保留作品身份。
    */
-  episode?: RecentEpisode;
+  drama?: Drama;
 }
 
 const props = defineProps<Props>();
@@ -59,9 +59,9 @@ const props = defineProps<Props>();
  */
 interface Emits {
   /**
-   * 提交作品及当前单集。
+   * 提交作品摘要，空作品不生成第一集。
    */
-  save: [episode: RecentEpisode];
+  save: [drama: Drama];
 }
 
 const emits = defineEmits<Emits>();
@@ -74,7 +74,11 @@ const fileKey = ref(0);
 const error = ref('');
 
 const heading = computed(() =>
-  props.episode ? '编辑作品' : { new: '新建作品', book: '整本导入', single: '单集制作' }[props.mode]
+  props.drama
+    ? props.mode === 'single'
+      ? '添加首集'
+      : '编辑作品'
+    : { new: '新建作品', book: '整本导入', single: '单集制作' }[props.mode]
 );
 const canSave = computed(() => name.value.trim() && (props.mode === 'new' || script.value.trim()));
 
@@ -101,20 +105,32 @@ const handleImport = async (event: Event): Promise<void> => {
 
 const handleSave = (): void => {
   if (!canSave.value) return;
-  const item = props.episode ?? {
-    id: crypto.randomUUID(),
-    episodeTitle: props.mode === 'book' ? '原稿 · 待分集' : '第一集',
-    script: script.value,
+  const item: Drama = {
+    id: props.drama?.id ?? crypto.randomUUID(),
+    episodeCount: props.drama?.episodeCount ?? 0,
+    completedCount: props.drama?.completedCount ?? 0,
+    latest: props.drama?.latest,
+    dramaTitle: name.value.trim(),
+    cover: cover.value,
+    edited: '刚刚编辑',
   };
-  emits('save', { ...item, dramaTitle: name.value.trim(), cover: cover.value, edited: '刚刚编辑' });
+  if (props.mode !== 'new') {
+    item.episodeCount = props.mode === 'single' ? 1 : 0;
+    item.latest = {
+      id: crypto.randomUUID(),
+      episodeTitle: props.mode === 'book' ? '原稿 · 待分集' : '第一集',
+      script: script.value,
+    };
+  }
+  emits('save', item);
   isOpen.value = false;
 };
 
 watch(isOpen, (open) => {
   if (!open) return;
   fileKey.value++;
-  name.value = props.episode?.dramaTitle ?? '';
-  cover.value = props.episode?.cover ?? 'door';
+  name.value = props.drama?.dramaTitle ?? '';
+  cover.value = props.drama?.cover ?? 'door';
   script.value = '';
   error.value = '';
 });

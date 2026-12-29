@@ -9,7 +9,7 @@ it('桌面通道唯一且使用域名和短横线操作名', () => {
   expect(PORT_BRIDGE_TAG).toBe('__soundripple_port__');
 });
 
-it('默认深色，深浅模式均提供原生窗口可用的底色', () => {
-  expect(DEFAULT_THEME_MODE).toBe('dark');
+it('默认浅色，深浅模式均提供原生窗口可用的底色', () => {
+  expect(DEFAULT_THEME_MODE).toBe('light');
   for (const mode of ['light', 'dark'] as const) expect(THEME_BACKGROUND_COLORS[mode]).toMatch(/^#[0-9a-f]{6}$/i);
 });

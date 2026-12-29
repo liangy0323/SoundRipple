@@ -4,8 +4,7 @@
   gap: var(--gap);
   &__stats,
   &__activity {
-    background: var(--workbench-panel);
-    border: 1px solid var(--border-subtle);
+    background: var(--bg-card);
     border-radius: var(--radius-lg);
     display: flex;
     flex-direction: column;

@@ -16,7 +16,7 @@ it('主窗口展示工作台，正式构建不带最近编辑示例', async () =
   expect(html).toContain('class="app-sidebar__logo"');
   expect(html).toContain('>SoundRipple</span>');
   expect(html).toContain('class="app-shell__workspace"');
-  for (const label of ['工作台', '整本导入', '单集制作', '我的音色', '新建作品']) {
+  for (const label of ['快捷入口', '整本导入', '单集制作', '我的音色', '最近创作', '还没有作品', '工作室概况']) {
     expect(html).toContain(label);
   }
   expect(html).not.toContain('半间古屋');
@@ -58,7 +58,7 @@ it('侧栏收起时保留品牌替代文本和导航提示', async () => {
 
 it('标题栏提供侧栏开关、临时主题切换和桌面窗口控制', async () => {
   const html = await renderToString(createSSRApp(App));
-  for (const label of ['收起侧栏', '切换到浅色主题', '置顶', '最小化', '最大化', '关闭']) {
+  for (const label of ['收起侧栏', '切换到深色主题', '置顶', '最小化', '最大化', '关闭']) {
     expect(html).toContain(`aria-label="${label}"`);
   }
 });
@@ -69,6 +69,6 @@ it('浅色与深色工作区均使用对应的原生窗口底色', () => {
   for (const mode of ['light', 'dark'] as const) {
     const block = css.split(`[data-theme='${mode}']`)[1]?.split('}')[0];
     expect(block).toContain(`--bg-workspace: ${THEME_BACKGROUND_COLORS[mode]};`);
-    expect(block).toContain(`--bg-shell: ${mode === 'light' ? '#f6f6fc' : '#242424'};`);
+    expect(block).toContain(`--bg-shell: ${mode === 'light' ? '#f6f6fc' : '#202226'};`);
   }
 });

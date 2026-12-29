@@ -34,10 +34,11 @@
   --color-mint: #2dd4bf;
   --cover-gold: #fff0bb;
   --cover-ink: #064d42;
-  --workbench-panel: color-mix(in srgb, var(--bg-panel) 94%, var(--bg-hover));
+  --bg-card: color-mix(in srgb, var(--bg-panel) 94%, var(--bg-hover));
+  --bg-card-hover: color-mix(in srgb, var(--bg-card) 35%, var(--bg-hover));
   --workbench-wave: color-mix(in srgb, var(--text-muted) 57%, transparent);
   --voice-wave: color-mix(in srgb, var(--text-muted) 38%, var(--bg-panel));
-  --voice-card-bg: var(--workbench-panel);
+  --voice-studio-bg: var(--bg-card);
   --activity-empty: color-mix(in srgb, var(--bg-hover) 79%, var(--border-control));
 
   /* 主色色阶随主题切换，数字表示混入白色或黑色的成数。 */
@@ -74,12 +75,10 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
-  --voice-card-bg: #f4f5f8;
-  --workbench-art: #eff6f6;
+  --bg-card: #f8f9fc;
+  --bg-card-hover: #f0f2f7;
+  --voice-studio-bg: #f4f5f8;
   --workbench-line-filter: brightness(0.66) saturate(1.32);
-  --workbench-book: linear-gradient(115deg, #d4ecee, #e5f4f0 65%, var(--workbench-art));
-  --workbench-episode: radial-gradient(ellipse 67% 67% at 19% 51%, #d1ede9, var(--workbench-art));
-  --workbench-voice: radial-gradient(ellipse 84% 84% at 9% 0, #d3f1e9, var(--workbench-art));
   --workbench-title: var(--text-primary);
   --workbench-action: var(--text-secondary);
   --workbench-wave: color-mix(in srgb, var(--text-muted) 30%, transparent);
@@ -89,7 +88,7 @@
   --bg-hover: #ebebf4;
   --text-primary: #171721;
   --text-secondary: #505069;
-  --border-subtle: #ededf3;
+  --border-subtle: #ebedf2;
   --color-primary: #0d8a7e;
   --color-primary-solid: var(--color-primary);
   --color-primary-solid-hover: var(--color-primary-hover);
@@ -118,43 +117,43 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --workbench-art: #101819;
+  --workbench-art: #131b20;
   --workbench-line-filter: none;
   --workbench-book: linear-gradient(115deg, #0a161a, #17292e 65%, var(--workbench-art));
   --workbench-episode: radial-gradient(ellipse 67% 67% at 19% 51%, #08262c, var(--workbench-art));
   --workbench-voice: radial-gradient(ellipse 84% 84% at 9% 0, #163231, var(--workbench-art));
-  --workbench-title: var(--color-white);
-  --workbench-action: rgb(255 255 255 / 82%);
-  --bg-shell: #242424;
-  --bg-workspace: #181818;
-  --bg-surface: #242424;
-  --bg-hover: #303030;
-  --text-primary: #f0f0f0;
-  --text-secondary: #a3a3a3;
-  --border-subtle: rgb(255 255 255 / 6.5%);
+  --workbench-title: var(--text-primary);
+  --workbench-action: #c1cdd5;
+  --bg-shell: #202226;
+  --bg-workspace: #16181b;
+  --bg-surface: var(--bg-shell);
+  --bg-hover: #2c3036;
+  --text-primary: #f0f2f5;
+  --text-secondary: #acb3bf;
+  --border-subtle: rgb(196 214 245 / 8%);
   --color-primary: var(--color-mint);
   --color-primary-solid: var(--color-primary-dark-4);
   --color-primary-solid-hover: var(--color-primary-dark-5);
   --on-primary: #072c28;
-  --bg-panel: #202020;
-  --bg-field: #1a1a1a;
-  --bg-floating: #2a2a2a;
-  --text-muted: #969696;
-  --border-control: #3e3e3e;
-  --border-hover: #616161;
-  --segmented-track: #171717;
-  --segmented-active: #393939;
+  --bg-panel: #202328;
+  --bg-field: #191c20;
+  --bg-floating: #282c32;
+  --text-muted: #919aa8;
+  --border-control: #3b414b;
+  --border-hover: #596473;
+  --segmented-track: #131519;
+  --segmented-active: #353b44;
   --status-success: #56d99b;
   --status-warning: #efb95b;
   --status-danger: #ff818a;
   --status-info: #83b4ff;
   --wave-sfx: #83baff;
   --wave-bgm: #b59af6;
-  --backdrop: rgb(0 0 0 / 56%);
+  --backdrop: rgb(5 8 12 / 60%);
   --shadow-floating: 0 8px 32px rgb(0 0 0 / 30%), 0 2px 6px rgb(0 0 0 / 14%);
   --shadow-control: 0 1px 3px rgb(0 0 0 / 24%);
-  --tooltip-bg: #ededee;
-  --tooltip-text: #222;
+  --tooltip-bg: var(--text-primary);
+  --tooltip-text: var(--bg-shell);
   --switch-thumb: #fff;
 }
 

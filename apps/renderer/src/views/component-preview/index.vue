@@ -24,17 +24,7 @@
         <span v-if="group === 'all'" class="preview__count">19 个组件</span>
         <div class="preview__tools">
           <base-button variant="ghost" icon="RotateCcw" @click="handleReset">重置示例</base-button>
-          <base-segmented
-            :model-value="themeMode"
-            :options="themes"
-            :disabled="isSaving"
-            aria-label="主题"
-            @update:model-value="handleTheme"
-          >
-            <template #default="{ option }">
-              <base-icon :icon="option.value === 'dark' ? 'Moon' : 'Sun'" :size="15" />{{ option.label }}
-            </template>
-          </base-segmented>
+          <theme-options aria-label="主题" />
         </div>
       </header>
       <div ref="scrollRef" class="preview__scroll">
@@ -294,13 +284,11 @@
 
 <script setup lang="ts">
 import AppShell from '@/layouts/index.vue';
+import ThemeOptions from '@/layouts/components/appearance-settings/theme-options.vue';
 import PromptPreview from './prompt-preview.vue';
 import RenderPreview from './render-preview.vue';
-import { useTheme } from '@/composables';
 import { icons } from '@/constants';
 import type { FeedbackTone } from '@/types';
-
-const { themeMode, toggleTheme, isSaving } = useTheme();
 
 const groups = [
   { id: 'all', name: '组件总览', icon: 'LayoutGrid', section: '组件预览' },
@@ -311,11 +299,6 @@ const groups = [
   { id: 'style', name: '色彩与排版', icon: 'Palette', section: '设计基础' },
   { id: 'icons', name: '图标库', icon: 'SquareMousePointer', section: '' },
 ] as const;
-
-const themes = [
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-];
 
 const sizes = [
   { size: 'sm', label: '小尺寸', height: 28 },
@@ -410,10 +393,6 @@ const heading = computed(() => groups.find((item) => item.id === group.value)?.n
 const handleGroup = (id: string): void => {
   group.value = id;
   scrollRef.value?.scrollTo(0, 0);
-};
-
-const handleTheme = (mode: string): void => {
-  if (themeMode.value !== mode) void toggleTheme();
 };
 
 const handleNotify = (kind: FeedbackTone, text: string): void => {

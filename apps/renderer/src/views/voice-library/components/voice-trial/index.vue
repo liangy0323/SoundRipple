@@ -138,7 +138,7 @@ onBeforeUnmount(reset);
     gap: 10px;
   }
   &__result {
-    background: var(--voice-card-bg);
+    background: var(--voice-studio-bg);
     border-radius: var(--radius-lg);
     padding: 14px;
     margin-block: 6px;

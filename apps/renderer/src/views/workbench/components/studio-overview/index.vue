@@ -3,7 +3,7 @@
     <div class="studio-overview__stats">
       <div class="studio-overview__metric">
         <base-icon icon="Headphones" :size="18" />我的有声剧
-        <strong>{{ props.episodes.length }}<small>部</small></strong>
+        <strong>{{ props.dramas.length }}<small>部</small></strong>
       </div>
       <div class="studio-overview__metric">
         <base-icon icon="AudioLines" :size="18" />我的音色
@@ -54,7 +54,7 @@
 </template>
 
 <script setup lang="ts">
-import type { CreationActivity, RecentEpisode } from '@/types';
+import type { CreationActivity, Drama } from '@/types';
 
 /**
  * 工作室总量独立于热力图的年份选择。
@@ -63,7 +63,7 @@ interface Props {
   /**
    * 当前工作台的作品。
    */
-  episodes: readonly RecentEpisode[];
+  dramas: readonly Drama[];
   /**
    * 已有音色数量。
    */
@@ -79,7 +79,9 @@ const props = defineProps<Props>();
 const thisYear = new Date().getFullYear();
 const year = ref(thisYear);
 
-const minutes = computed(() => Math.floor(props.episodes.reduce((sum, item) => sum + (item.duration ?? 0), 0) / 60));
+const minutes = computed(() =>
+  Math.floor(props.dramas.reduce((sum, item) => sum + (item.latest?.duration ?? 0), 0) / 60)
+);
 const years = computed(() =>
   Array.from(new Set([thisYear, ...Object.keys(props.activity).map((key) => Number(key.slice(0, 4)))])).sort(
     (a, b) => b - a

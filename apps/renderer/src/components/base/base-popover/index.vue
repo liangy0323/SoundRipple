@@ -1,11 +1,28 @@
 <template>
   <slot name="trigger" :target="id" />
-  <div :id="id" ref="panelRef" class="base-layer base-popover" popover="auto">
+  <div
+    :id="id"
+    ref="panelRef"
+    class="base-layer base-popover"
+    :class="{ 'base-popover--menu': props.menu }"
+    popover="auto"
+  >
     <slot :close="handleClose" />
   </div>
 </template>
 
 <script setup lang="ts">
+/**
+ * 默认展示普通浮层，卡片操作菜单沿触发按钮右侧对齐。
+ */
+interface Props {
+  /**
+   * 紧凑菜单优先向下展开，下方空间不足时翻到上方。
+   */
+  menu?: boolean;
+}
+
+const props = defineProps<Props>();
 const id = useId();
 const panelRef = useTemplateRef<HTMLElement>('panelRef');
 
@@ -22,5 +39,15 @@ const handleClose = (): void => panelRef.value?.hidePopover();
   padding: 14px;
   max-height: min(380px, 60vh);
   overflow: auto;
+
+  &--menu {
+    position-area: bottom span-left;
+    position-try-fallbacks:
+      flip-block,
+      bottom span-right,
+      top span-right;
+    padding: 5px;
+    border-radius: var(--radius-md);
+  }
 }
 </style>

@@ -1,16 +1,14 @@
 .recent-card {
   container-type: inline-size;
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   padding: clamp(14px, 1.8cqw, 22px);
-  background: var(--workbench-panel);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
-  transition: border-color var(--duration-fast);
-  &:hover {
-    border-color: var(--border-control);
+  transition: background-color var(--duration-fast);
+  &:is(:hover, :focus-within) {
+    background: var(--bg-card-hover);
   }
   &__main,
   &__resume,
@@ -25,7 +23,6 @@
   &__main {
     gap: 14px;
     min-width: 0;
-    margin-right: 25px;
     text-align: left;
   }
   &__cover {
@@ -51,11 +48,6 @@
       font-size: var(--font-size-sm);
       color: var(--text-muted);
     }
-  }
-  &__more {
-    position: absolute;
-    top: 13px;
-    right: 12px;
   }
   &__footer,
   &__audio {

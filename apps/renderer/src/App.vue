@@ -1,12 +1,13 @@
 <template>
   <component :is="preview" v-if="preview" />
   <template v-else>
-    <app-shell v-model:current="current" :recent-episodes="episodes.slice(0, 3)" @open-settings="isSettingsOpen = true">
+    <app-shell v-model:current="current" :recent-episodes="recentEpisodes" @open-settings="isSettingsOpen = true">
       <voice-library v-if="current === 'voices'" v-model="voices" />
       <workbench
         v-else
         v-model:current="current"
-        v-model:episodes="episodes"
+        v-model:dramas="dramas"
+        :recent-episodes="recentEpisodes"
         :activity="activity"
         :voice-count="voices.length"
       />
@@ -21,7 +22,8 @@ import AppearanceSettings from './layouts/components/appearance-settings/index.v
 import VoiceLibrary from './views/voice-library/index.vue';
 import Workbench from './views/workbench/index.vue';
 import { useTheme } from '@/composables';
-import type { CreationActivity, RecentEpisode, Voice } from '@/types';
+import { getRecentEpisodes } from '@/utils';
+import type { CreationActivity, Drama, Voice } from '@/types';
 
 // 验收页和示例数据仅用于开发，默认启动时直接展示工作台。
 const preview =
@@ -33,14 +35,15 @@ const { themeMode } = useTheme();
 
 const isSettingsOpen = ref(false);
 const current = ref('home');
-const episodes = shallowRef<readonly RecentEpisode[]>([]);
+const dramas = shallowRef<readonly Drama[]>([]);
+const recentEpisodes = computed(() => getRecentEpisodes(dramas.value));
 const activity = shallowRef<CreationActivity>({});
 const voices = shallowRef<readonly Voice[]>([]);
 
 if (process.env.NODE_ENV === 'development' && !preview) {
   void import('./views/component-preview/workbench')
-    .then(({ previewEpisodes, previewVoices, createPreviewActivity }) => {
-      episodes.value = [...episodes.value, ...previewEpisodes];
+    .then(({ previewDramas, previewVoices, createPreviewActivity }) => {
+      dramas.value = [...dramas.value, ...previewDramas];
       activity.value = createPreviewActivity();
       voices.value = [...voices.value, ...previewVoices];
     })

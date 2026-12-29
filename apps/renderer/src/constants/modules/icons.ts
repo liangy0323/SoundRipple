@@ -49,6 +49,7 @@ export {
   Square,
   SquareMousePointer,
   Sun,
+  TextPen,
   Trash2,
   TriangleAlert,
   Type,

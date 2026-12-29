@@ -140,11 +140,11 @@
 .voice-card {
   position: relative;
   min-width: 0;
-  background: var(--voice-card-bg);
+  background: var(--bg-card);
   border-radius: var(--radius-lg);
   transition: background-color var(--duration-fast);
   &:is(:hover, :focus-within, :has(:popover-open)) {
-    background: color-mix(in srgb, var(--voice-card-bg) 35%, var(--bg-hover));
+    background: var(--bg-card-hover);
   }
   &__body {
     display: flex;

@@ -13,21 +13,6 @@
         <small>{{ props.episode.edited }}</small>
       </span>
     </button>
-    <base-popover>
-      <template #trigger="{ target }">
-        <base-button
-          class="recent-card__more"
-          :popovertarget="target"
-          variant="icon"
-          size="sm"
-          icon="Ellipsis"
-          :aria-label="'更多操作，' + props.episode.dramaTitle"
-        />
-      </template>
-      <template #default="{ close }">
-        <base-button size="sm" variant="ghost" icon="Settings2" @click="handleEdit(close)">编辑名称与封面</base-button>
-      </template>
-    </base-popover>
 
     <div class="recent-card__footer">
       <div v-if="duration" class="recent-card__audio">
@@ -93,17 +78,13 @@ interface Props {
 const props = defineProps<Props>();
 
 /**
- * 作品跳转和资料修改由工作台统一处理。
+ * 单集跳转由工作台统一处理。
  */
 interface Emits {
   /**
    * 打开当前单集。
    */
   open: [];
-  /**
-   * 修改作品信息。
-   */
-  edit: [];
 }
 
 const emits = defineEmits<Emits>();
@@ -138,11 +119,6 @@ const wavePath = computed(() => {
 const handlePlay = (): void => {
   if (position.value >= duration.value) position.value = 0;
   playing.value = isPlaying.value ? '' : props.episode.id;
-};
-
-const handleEdit = (close: () => void): void => {
-  close();
-  emits('edit');
 };
 
 // 只模拟预览时钟，不创建后台音频任务。
