@@ -3,6 +3,8 @@
  */
 export {
   ArrowDownToLine,
+  ArrowRight,
+  ArrowUpRight,
   ArrowUp,
   AudioLines,
   Bell,
@@ -40,6 +42,7 @@ export {
   Plus,
   RotateCcw,
   Search,
+  Settings,
   Settings2,
   SlidersHorizontal,
   Sparkles,

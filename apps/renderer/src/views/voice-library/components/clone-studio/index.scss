@@ -1,0 +1,137 @@
+.clone-studio {
+  padding: 8px clamp(22px, 3.5cqw, 48px) 24px;
+  &__header,
+  &__header small,
+  &__sample,
+  footer,
+  &__tags,
+  &__profile,
+  &__steps,
+  &__steps li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  &__header {
+    height: 58px;
+    border-bottom: 1px solid var(--border-subtle);
+    h2 {
+      margin: 0;
+      font-size: var(--font-size-lg);
+    }
+    small {
+      margin-left: auto;
+      gap: 6px;
+    }
+  }
+  small {
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+  &__body {
+    width: min(100%, 680px);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin: clamp(26px, 6vh, 76px) auto 0;
+  }
+  &__steps {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    color: var(--text-muted);
+    li:not(:last-child) {
+      flex: 1;
+      &::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--border-subtle);
+        margin-inline: 12px;
+      }
+    }
+    b {
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      width: 26px;
+      height: 26px;
+      background: var(--bg-hover);
+      font-weight: 500;
+    }
+    .done,
+    [aria-current] {
+      color: var(--color-primary);
+      font-weight: 600;
+      b {
+        background: var(--color-primary-soft);
+      }
+    }
+  }
+  &__sample,
+  &__consent {
+    background: var(--voice-card-bg);
+    padding: 16px;
+    border-radius: var(--radius-lg);
+  }
+  &__sample {
+    svg {
+      color: var(--color-primary);
+      flex: none;
+    }
+    strong {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    small {
+      white-space: nowrap;
+      margin-right: auto;
+    }
+    audio {
+      flex: 0 0 48%;
+      width: 48%;
+      height: 34px;
+    }
+  }
+  &__avatar {
+    border: 0;
+    background: none;
+    width: 114px;
+    padding: 0;
+    &:hover small {
+      color: var(--color-primary);
+    }
+  }
+  &__fields,
+  &__consent {
+    display: grid;
+    flex: 1;
+    gap: 10px;
+  }
+  &__profile {
+    gap: 24px;
+  }
+  footer {
+    justify-content: flex-end;
+    select {
+      width: auto;
+      margin-right: auto;
+      font-size: var(--font-size-sm);
+      color: var(--text-secondary);
+    }
+  }
+  @media (max-height: 760px) {
+    &__body {
+      margin-top: 18px;
+      gap: 12px;
+    }
+    &__steps {
+      margin-bottom: 6px;
+    }
+    &__sample,
+    &__consent {
+      padding: 12px;
+    }
+  }
+}

@@ -7,7 +7,7 @@ import { renderToString } from 'vue/server-renderer';
 import App from '@/App.vue';
 import AppSidebar from '@/layouts/components/app-sidebar/index.vue';
 
-it('主窗口展示标题栏和侧栏品牌，工作区保持空白', async () => {
+it('主窗口展示工作台，正式构建不带最近编辑示例', async () => {
   const html = await renderToString(createSSRApp(App));
   expect(html).toContain('class="app-shell"');
   expect(html).toContain('class="app-titlebar"');
@@ -15,14 +15,45 @@ it('主窗口展示标题栏和侧栏品牌，工作区保持空白', async () =
   expect(html).toContain('class="app-sidebar__head"');
   expect(html).toContain('class="app-sidebar__logo"');
   expect(html).toContain('>SoundRipple</span>');
-  expect(html.replace(/<!--\[-->|<!--\]-->/g, '')).toMatch(/<main class="app-shell__workspace"[^>]*><\/main>/);
+  expect(html).toContain('class="app-shell__workspace"');
+  for (const label of ['工作台', '整本导入', '单集制作', '我的音色', '新建作品']) {
+    expect(html).toContain(label);
+  }
+  expect(html).not.toContain('半间古屋');
 });
 
-it('侧栏收起时只保留带有品牌替代文本的图标', async () => {
+it('侧栏默认选中工作台，没有编辑记录时隐藏最近编辑分组', async () => {
+  const html = await renderToString(createSSRApp(AppSidebar, { isCollapsed: false }));
+  expect(html).toMatch(/<button[^>]*aria-label="工作台"[^>]*aria-current="page"/);
+  expect(html).not.toContain('最近编辑');
+  expect(html).toContain('创作工坊');
+  expect(html).toContain('aria-label="有声剧"');
+  expect(html).toContain('aria-label="我的音色"');
+  expect(html).toContain('aria-label="设置"');
+});
+
+it('最近编辑按单集区分同一部作品，当前单集只有一个选中标记', async () => {
+  const recentEpisodes = ['偏航', '归途'].map((episodeTitle, index) => ({
+    id: String(index),
+    dramaTitle: '半间古屋',
+    episodeTitle,
+    cover: 'door' as const,
+  }));
+  const html = await renderToString(
+    createSSRApp(AppSidebar, { isCollapsed: false, current: 'episode:1', recentEpisodes })
+  );
+  expect(html).toContain('title="半间古屋 · 偏航"');
+  expect(html).toMatch(/<button[^>]*title="半间古屋 · 归途"[^>]*aria-current="page"/);
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+});
+
+it('侧栏收起时保留品牌替代文本和导航提示', async () => {
   const html = await renderToString(createSSRApp(AppSidebar, { isCollapsed: true }));
   expect(html).toContain('app-sidebar--collapsed');
   expect(html).toContain('alt="SoundRipple"');
   expect(html).not.toContain('app-sidebar__brand-name');
+  expect(html).toContain('title="工作台"');
+  expect(html).toContain('title="设置"');
 });
 
 it('标题栏提供侧栏开关、临时主题切换和桌面窗口控制', async () => {

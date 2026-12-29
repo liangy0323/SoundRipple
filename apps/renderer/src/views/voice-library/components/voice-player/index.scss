@@ -1,0 +1,51 @@
+.voice-player {
+  position: sticky;
+  flex: none;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px clamp(22px, 3.5cqw, 48px);
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border-subtle);
+  &__avatar {
+    flex: none;
+    width: 46px;
+  }
+  strong {
+    max-width: 24%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  > span:not(.voice-player__avatar) {
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+  }
+  audio,
+  &__progress {
+    flex: 1;
+    height: 36px;
+  }
+  &__progress {
+    height: 3px;
+    background: var(--bg-hover);
+    &::before {
+      content: '';
+      display: block;
+      height: 100%;
+      background: var(--color-primary);
+      transform-origin: left;
+      animation: preview 8s linear;
+    }
+  }
+}
+
+@keyframes preview {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

@@ -1,0 +1,279 @@
+.app-sidebar {
+  --gutter: 12px;
+  --row: 42px;
+  --gap: 4px;
+  --section: 42px;
+  --icon-center: calc(var(--layout-sidebar-collapsed-width) / 2);
+  --motion: var(--duration-layout) var(--ease-out);
+
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--layout-sidebar-width);
+  overflow: hidden;
+  background: var(--bg-shell);
+  user-select: none;
+  transition: width var(--motion);
+
+  button {
+    border: 0;
+    background: transparent;
+    white-space: nowrap;
+  }
+
+  &__head {
+    display: flex;
+    flex: none;
+    align-items: center;
+    height: 64px;
+    padding-left: calc(var(--icon-center) - 14px);
+  }
+
+  &__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0;
+    border-radius: var(--radius-sm);
+  }
+
+  &__logo {
+    flex: none;
+    width: 28px;
+    height: 28px;
+  }
+
+  &__brand-name {
+    color: var(--text-primary);
+    font-size: var(--font-size-display);
+    font-weight: 650;
+    letter-spacing: -0.025em;
+  }
+
+  &__scroll {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    padding-top: 3px;
+  }
+
+  &__menu {
+    position: relative;
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--gap);
+    margin: 0 var(--gutter);
+
+    // 第二项起需要跨过工坊标题，背景与行高共用同一套尺寸。
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: var(--row);
+      border-radius: var(--radius-lg);
+      background: var(--color-primary-soft);
+      pointer-events: none;
+      transform: translateY(
+        calc(
+          max(0, var(--current)) * (var(--row) + var(--gap)) + clamp(0, var(--current), 1) *
+            (var(--section) + var(--gap))
+        )
+      );
+      transition:
+        transform var(--motion),
+        opacity var(--duration-fast);
+    }
+
+    &:not(:has([aria-current]))::before {
+      opacity: 0;
+      transition: opacity var(--duration-fast);
+    }
+  }
+
+  &__workshop {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: var(--section);
+    padding: 10px 0 0 10px;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: height var(--motion);
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: calc(var(--icon-center) - var(--gutter) - 10px);
+      width: 20px;
+      height: 1px;
+      background: var(--border-control);
+      opacity: 0;
+      transition: opacity var(--motion);
+    }
+  }
+
+  &__item,
+  &__episode {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: var(--row);
+    padding: 0 0 0 calc(var(--icon-center) - var(--gutter) - 9.5px);
+    border-radius: var(--radius-lg);
+    color: color-mix(in srgb, var(--text-secondary), var(--text-primary) 45%);
+    font-size: var(--font-size-base);
+    font-weight: 500;
+    transition:
+      background-color var(--duration-fast),
+      color var(--duration-fast);
+
+    &:hover:not([aria-current]) {
+      background: var(--bg-hover);
+      color: var(--text-primary);
+    }
+
+    &[aria-current] {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    &:hover .app-sidebar__icon,
+    &[aria-current] .app-sidebar__icon {
+      color: var(--color-primary);
+    }
+  }
+
+  &__icon {
+    transition: color var(--duration-fast);
+  }
+
+  &__recent {
+    flex: none;
+    margin: 18px var(--gutter) 0;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+    width: calc(var(--layout-sidebar-width) - 2 * var(--gutter));
+  }
+
+  &__toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    border-radius: var(--radius-sm);
+
+    &:hover {
+      color: var(--color-primary);
+    }
+
+    svg {
+      transition: transform var(--motion);
+    }
+
+    &[aria-expanded='false'] svg {
+      transform: rotate(-90deg);
+    }
+  }
+
+  &__list {
+    display: grid;
+    grid-template-rows: 1fr;
+    transition:
+      grid-template-rows var(--motion),
+      opacity var(--motion);
+    &[inert] {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+    > div {
+      overflow: hidden;
+    }
+  }
+
+  &__episode {
+    gap: 10px;
+    height: 54px;
+    padding: 0 10px;
+    text-align: left;
+    font-size: var(--font-size-md);
+    color: var(--text-primary);
+    outline-offset: -2px;
+
+    &[aria-current] {
+      background: var(--color-primary-soft);
+    }
+  }
+
+  &__poster {
+    width: 36px;
+  }
+
+  &__text {
+    display: grid;
+    min-width: 0;
+    gap: 2px;
+    span,
+    small {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    small {
+      font-size: var(--font-size-sm);
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+  }
+
+  &__footer {
+    flex: none;
+    margin: 0 var(--gutter);
+    padding: 9px 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  &__label,
+  &__recent,
+  .sidebar-label-enter-active,
+  .sidebar-label-leave-active {
+    transition: opacity var(--duration-fast) ease;
+  }
+
+  &--collapsed {
+    --section: 12px;
+    width: var(--layout-sidebar-collapsed-width);
+  }
+
+  &--collapsed &__workshop::after {
+    opacity: 1;
+  }
+
+  &--collapsed &__label,
+  &--collapsed &__recent,
+  .sidebar-label-enter-from,
+  .sidebar-label-leave-to {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &,
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+    }
+  }
+}

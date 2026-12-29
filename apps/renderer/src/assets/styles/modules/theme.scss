@@ -32,6 +32,13 @@
 
   --color-white: #fff;
   --color-mint: #2dd4bf;
+  --cover-gold: #fff0bb;
+  --cover-ink: #064d42;
+  --workbench-panel: color-mix(in srgb, var(--bg-panel) 94%, var(--bg-hover));
+  --workbench-wave: color-mix(in srgb, var(--text-muted) 57%, transparent);
+  --voice-wave: color-mix(in srgb, var(--text-muted) 38%, var(--bg-panel));
+  --voice-card-bg: var(--workbench-panel);
+  --activity-empty: color-mix(in srgb, var(--bg-hover) 79%, var(--border-control));
 
   /* 主色色阶随主题切换，数字表示混入白色或黑色的成数。 */
   @for $step from 1 through 9 {
@@ -67,6 +74,15 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
+  --voice-card-bg: #f4f5f8;
+  --workbench-art: #eff6f6;
+  --workbench-line-filter: brightness(0.66) saturate(1.32);
+  --workbench-book: linear-gradient(115deg, #d4ecee, #e5f4f0 65%, var(--workbench-art));
+  --workbench-episode: radial-gradient(ellipse 67% 67% at 19% 51%, #d1ede9, var(--workbench-art));
+  --workbench-voice: radial-gradient(ellipse 84% 84% at 9% 0, #d3f1e9, var(--workbench-art));
+  --workbench-title: var(--text-primary);
+  --workbench-action: var(--text-secondary);
+  --workbench-wave: color-mix(in srgb, var(--text-muted) 30%, transparent);
   --bg-shell: #f6f6fc;
   --bg-workspace: #ffffff;
   --bg-surface: #f6f6fc;
@@ -90,6 +106,8 @@
   --status-warning: #a56610;
   --status-danger: #c93242;
   --status-info: #3167c4;
+  --wave-sfx: #397aca;
+  --wave-bgm: #8355c7;
   --backdrop: rgb(15 18 32 / 32%);
   --shadow-floating: 0 6px 24px rgb(21 24 51 / 10%), 0 1px 4px rgb(21 24 51 / 6%);
   --shadow-control: 0 1px 3px rgb(21 24 51 / 12%);
@@ -100,6 +118,13 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --workbench-art: #101819;
+  --workbench-line-filter: none;
+  --workbench-book: linear-gradient(115deg, #0a161a, #17292e 65%, var(--workbench-art));
+  --workbench-episode: radial-gradient(ellipse 67% 67% at 19% 51%, #08262c, var(--workbench-art));
+  --workbench-voice: radial-gradient(ellipse 84% 84% at 9% 0, #163231, var(--workbench-art));
+  --workbench-title: var(--color-white);
+  --workbench-action: rgb(255 255 255 / 82%);
   --bg-shell: #242424;
   --bg-workspace: #181818;
   --bg-surface: #242424;
@@ -123,6 +148,8 @@
   --status-warning: #efb95b;
   --status-danger: #ff818a;
   --status-info: #83b4ff;
+  --wave-sfx: #83baff;
+  --wave-bgm: #b59af6;
   --backdrop: rgb(0 0 0 / 56%);
   --shadow-floating: 0 8px 32px rgb(0 0 0 / 30%), 0 2px 6px rgb(0 0 0 / 14%);
   --shadow-control: 0 1px 3px rgb(0 0 0 / 24%);
