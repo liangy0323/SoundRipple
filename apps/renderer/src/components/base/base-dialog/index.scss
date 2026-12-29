@@ -1,0 +1,83 @@
+.base-dialog {
+  width: min(432px, calc(100vw - 40px));
+  max-height: calc(100vh - 64px);
+  flex-direction: column;
+  padding: 0;
+  color: var(--text-primary);
+  background: var(--bg-floating);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-floating);
+  opacity: 0;
+  transform: scale(0.5);
+  /* 退场时保留原生顶层和布局，动画结束后由浏览器隐藏。 */
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: var(--duration-dialog);
+  transition-timing-function: var(--ease-dialog-leave);
+  transition-behavior: allow-discrete;
+
+  &:not([open]) {
+    pointer-events: none;
+  }
+
+  &[open] {
+    display: flex;
+    opacity: 1;
+    transform: scale(1);
+    transition-timing-function: var(--ease-dialog-enter);
+  }
+
+  &::backdrop {
+    background: var(--backdrop);
+    opacity: 0;
+    transition-property: opacity, display, overlay;
+    transition-duration: var(--duration-dialog);
+    transition-timing-function: var(--ease-dialog-enter);
+    transition-behavior: allow-discrete;
+  }
+
+  &[open]::backdrop {
+    opacity: 1;
+  }
+
+  @starting-style {
+    &[open] {
+      opacity: 0;
+      transform: scale(0.5);
+    }
+
+    &[open]::backdrop {
+      opacity: 0;
+    }
+  }
+
+  &__head,
+  &__footer {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    align-items: center;
+  }
+
+  &__head {
+    justify-content: space-between;
+    padding: 14px 14px 10px 22px;
+  }
+
+  &__title {
+    font-size: var(--font-size-lg);
+    font-weight: 600;
+    margin: 0;
+  }
+
+  &__body {
+    padding: 6px 22px;
+    overflow: auto;
+    color: var(--text-secondary);
+  }
+
+  &__footer {
+    justify-content: flex-end;
+    padding: 18px 22px 20px;
+  }
+}

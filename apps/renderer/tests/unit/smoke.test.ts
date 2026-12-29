@@ -15,7 +15,7 @@ it('主窗口展示标题栏和侧栏品牌，工作区保持空白', async () =
   expect(html).toContain('class="app-sidebar__head"');
   expect(html).toContain('class="app-sidebar__logo"');
   expect(html).toContain('>SoundRipple</span>');
-  expect(html).toMatch(/<main class="app-shell__workspace"[^>]*><\/main>/);
+  expect(html.replace(/<!--\[-->|<!--\]-->/g, '')).toMatch(/<main class="app-shell__workspace"[^>]*><\/main>/);
 });
 
 it('侧栏收起时只保留带有品牌替代文本的图标', async () => {

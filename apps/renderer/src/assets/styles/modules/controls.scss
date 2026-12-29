@@ -1,0 +1,93 @@
+/* 输入、选择和多行编辑共用同一组边框与焦点反馈。 */
+.base-field {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-md);
+  padding: 0 10px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--bg-field);
+  transition:
+    border-color var(--duration-fast),
+    box-shadow var(--duration-fast);
+  font-size: var(--font-size-md);
+  &:hover {
+    border-color: var(--border-hover);
+  }
+  &:focus-within {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: var(--focus-halo);
+  }
+  &[aria-invalid='true'],
+  &:has([aria-invalid='true']) {
+    border-color: var(--status-danger);
+    &:focus-within {
+      box-shadow: 0 0 0 3px var(--color-danger-soft);
+    }
+  }
+  &:disabled,
+  &:has(> input:disabled) {
+    border-color: var(--border-subtle);
+    opacity: var(--disabled-opacity);
+    cursor: not-allowed;
+  }
+}
+
+.base-field-error {
+  display: block;
+  color: var(--status-danger);
+  margin-top: 5px;
+  font-size: var(--font-size-sm);
+}
+
+/* 遮罩只锁定任务所在区域，保留窗口和其他工作区的操作。 */
+[data-loading-host='relative'] {
+  position: relative;
+}
+
+[data-loading-host] > :not(.loading-mask) {
+  interactivity: inert;
+}
+
+.loading-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  border-radius: inherit;
+  cursor: progress;
+}
+
+.base-layer {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  background: var(--bg-floating);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-floating);
+  font-size: var(--font-size-md);
+  position-area: bottom;
+  position-try-fallbacks:
+    flip-block,
+    bottom span-left,
+    bottom span-right,
+    top span-left,
+    top span-right;
+  &:popover-open {
+    animation: layer-enter var(--duration-enter) var(--ease-out);
+  }
+}
+
+@keyframes layer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}

@@ -1,0 +1,241 @@
+.effort-chip {
+  anchor-name: --prompt-effort;
+  border: 0;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: var(--font-size-md);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  transition:
+    background-color var(--duration-fast) ease,
+    color var(--duration-fast) ease;
+
+  &:hover:enabled,
+  &:has(+ .effort-panel:popover-open) {
+    background: var(--border-control);
+  }
+
+  &:disabled {
+    opacity: var(--disabled-opacity);
+    cursor: default;
+  }
+
+  &--max {
+    background: var(--color-primary-soft);
+    color: var(--color-primary);
+
+    @media (prefers-reduced-motion: no-preference) {
+      svg {
+        animation: sparkle 2.4s ease-in-out infinite;
+      }
+    }
+  }
+}
+
+.effort-panel {
+  // 锚定按钮左侧。档位文案改变宽度时，轨道不跟随中心点移动。
+  position-area: none;
+  position-try-fallbacks: flip-block;
+  width: 248px;
+  left: clamp(8px, anchor(--prompt-effort left), 100vw - 256px);
+  bottom: calc(anchor(--prompt-bar top) + 8px);
+  padding: 13px 14px 15px;
+  border-radius: 14px;
+  font-size: var(--font-size-md);
+  color: var(--text-secondary);
+  user-select: none;
+
+  &__heading,
+  &__ends,
+  &__track {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  &__heading {
+    gap: 9px;
+
+    strong {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+  }
+
+  &__reset {
+    background: transparent;
+    padding: 0;
+    border: 0;
+    font-size: var(--font-size-xs);
+    color: inherit;
+    margin-left: auto;
+    transition: color var(--duration-fast) ease;
+
+    &:enabled:hover {
+      color: var(--color-primary);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  &__ends {
+    margin: 12px 0 9px;
+    font-size: var(--font-size-xs);
+  }
+
+  &__track {
+    --stop: calc(11px + (100% - 22px) * var(--ratio));
+    position: relative;
+    background: var(--border-control);
+    height: 22px;
+    border-radius: 20px;
+    padding: 0 9px;
+
+    i {
+      position: relative;
+      height: 4px;
+      width: 4px;
+      background: color-mix(in srgb, var(--text-secondary) 50%, transparent);
+      border-radius: 50%;
+    }
+
+    input {
+      appearance: none;
+      position: absolute;
+      inset: -4px 0;
+      margin: 0;
+      width: 100%;
+      height: 30px;
+      opacity: 0;
+      cursor: pointer;
+
+      &::-webkit-slider-thumb {
+        appearance: none;
+        width: 22px;
+        height: 30px;
+      }
+    }
+
+    &:has(input:focus-visible) {
+      outline: var(--outline-focus);
+      outline-offset: 3px;
+    }
+  }
+
+  &__fill {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    overflow: hidden;
+    clip-path: inset(0 calc(100% - var(--stop)) 0 0);
+    background: var(--color-primary-solid);
+    pointer-events: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        105deg,
+        var(--color-primary-dark-4),
+        var(--color-primary) 60%,
+        color-mix(in srgb, var(--color-primary) 73%, var(--color-white))
+      );
+      opacity: 0;
+    }
+
+    .effort-panel__track--max &::before {
+      opacity: 1;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: clip-path 180ms ease-out;
+
+      &::before {
+        transition: opacity 240ms;
+      }
+    }
+  }
+
+  &__particle {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--color-white);
+    opacity: 0.78;
+    width: var(--size);
+    height: var(--size);
+
+    // 固定分布，拖动时只裁剪轨道，粒子不随填充宽度拉伸或重排。
+    @for $n from 1 through 28 {
+      &:nth-child(#{$n}) {
+        left: (($n * 37 % 97) + 1) * 1%;
+        top: (($n * 53 % 72) + 9) * 1%;
+        --size: #{1.2px + ($n * 7 % 11) * 0.14px};
+        --period: #{2.6s + ($n * 11 % 17) * 0.14s};
+        --delay: #{-0.47s * $n};
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      animation: effort-drift var(--period) ease-in-out var(--delay) infinite alternate;
+    }
+  }
+
+  &__thumb {
+    position: absolute;
+    left: var(--stop);
+    margin-left: -13px;
+    height: 26px;
+    width: 26px;
+    border-radius: 50%;
+    background: var(--color-white);
+    box-shadow: var(--shadow-control);
+    pointer-events: none;
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: left 180ms ease-out;
+    }
+  }
+
+  &__track--dragging &__fill,
+  &__track--dragging &__thumb {
+    transition: none;
+  }
+
+  &__choices {
+    margin-top: 12px;
+    width: 100%;
+  }
+}
+
+@keyframes sparkle {
+  50% {
+    opacity: 0.65;
+    transform: scale(0.9) rotate(-10deg);
+  }
+}
+
+@keyframes effort-drift {
+  0% {
+    transform: translate(-4px, 2px) scale(0.75);
+    opacity: 0.4;
+  }
+
+  55% {
+    transform: translate(1px, -2px);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(6px, 1px) scale(0.9);
+    opacity: 0.65;
+  }
+}

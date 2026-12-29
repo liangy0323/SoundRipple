@@ -10,6 +10,7 @@
 
 - 深浅色变量统一维护在 `apps/renderer/src/assets/styles/modules/theme.scss`，由根节点 `data-theme` 和 `color-scheme` 应用，组件复用同一套样式。
 - 组件使用 `--color-primary` 表示品牌图形与选中态。默认棱镜青在深色下为 `#2dd4bf`，浅色下为 `#0d8a7e`，键盘焦点通过 `--focus-ring-color` 引用该强调色。
+- 主色通过 `--color-primary-light-1` 至 `-9`、`--color-primary-dark-1` 至 `-9` 分别混入 10% 至 90% 的白色、黑色。实心主按钮使用 `--color-primary-solid`、`--color-primary-solid-hover` 和 `--color-primary-contrast`，保留 `--on-primary` 用于原始主色上的图标。
 - 语义变量沿用 `--body-bg-color`、`--page-bg-color`、`--header-bg-color`、`--text-color` 等约定。Electron 的窗口底色与 `--bg-canvas` 同步，由渲染端主题单测核对两处值。
 - 主进程保存桌面外观偏好，首次启动默认深色。创建窗口前应用偏好，切换时同步更新窗口和渲染端。主题变量供工作台使用，场景色板由渲染契约定义。
 - **全站最小字号硬下限 `12px`**，严禁出现任何小于 `12px` 的字号（避免高分屏下的“蚊子字体”）。常规字号使用 `--font-size-sm/md/base/lg/xl`（`12、13、14、16、20px`，兼容变量 `--font-size-xs` 亦锁定为 `12px`），主视觉标题允许独立尺寸。正文和紧凑说明分别使用 `--line-height-body`、`--line-height-compact`。

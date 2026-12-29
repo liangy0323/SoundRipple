@@ -1,0 +1,198 @@
+.ai-prompt-bar {
+  position: relative;
+  anchor-scope: --prompt-bar, --prompt-model, --prompt-effort;
+  anchor-name: --prompt-bar;
+  padding: 12px 10px 9px;
+  border: 1px solid var(--border-control);
+  border-radius: 16px;
+  background: var(--bg-field);
+  transition: border-color var(--duration-fast) ease;
+
+  &:focus-within {
+    border-color: var(--color-primary);
+  }
+
+  &__context {
+    padding: 0 4px 7px;
+    font-size: var(--font-size-xs);
+    color: var(--text-secondary);
+  }
+
+  &__editor {
+    width: 100%;
+    display: block;
+    field-sizing: content;
+    font-size: var(--font-size-base);
+    line-height: 1.65;
+    min-height: 1lh;
+    max-height: 5lh;
+    resize: none;
+    padding: 0 4px;
+    color: var(--text-primary);
+    caret-color: var(--color-primary);
+    background: transparent;
+    border: 0;
+    outline: 0;
+    scrollbar-width: thin;
+
+    &::placeholder {
+      color: var(--text-muted);
+    }
+
+    &:disabled {
+      opacity: var(--disabled-opacity);
+      cursor: default;
+    }
+  }
+
+  &__tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-top: 9px;
+    min-width: 0;
+    margin-left: -5px;
+  }
+
+  &__model {
+    anchor-name: --prompt-model;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    min-width: 0;
+    max-width: 55%;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    font-size: var(--font-size-md);
+    transition: background-color var(--duration-fast);
+
+    &:enabled:hover,
+    &:has(+ :popover-open) {
+      background: var(--bg-hover);
+    }
+    &:disabled {
+      opacity: var(--disabled-opacity);
+    }
+    &:has(+ :popover-open) .ai-prompt-bar__arrow {
+      transform: rotate(180deg);
+    }
+  }
+
+  &__arrow {
+    color: var(--text-muted);
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  &__options {
+    position-area: none;
+    position-try-fallbacks: flip-block;
+    left: clamp(8px, anchor(--prompt-model left), 100vw - 248px);
+    bottom: calc(anchor(--prompt-model top) + 6px);
+    width: 240px;
+    padding: 5px;
+    max-height: min(360px, 45vh);
+    overflow-y: auto;
+    border-radius: var(--radius-md);
+  }
+
+  &__option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    margin-bottom: 2px;
+    text-align: left;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-compact);
+    transition: background-color var(--duration-fast);
+    small {
+      display: block;
+      margin-top: 2px;
+      color: var(--text-muted);
+      font-size: var(--font-size-sm);
+      font-weight: 400;
+    }
+    &:enabled:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+    &[aria-pressed='true'] {
+      color: var(--text-primary);
+      font-weight: 500;
+      background: var(--color-primary-soft);
+    }
+  }
+
+  &__logo {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+
+  &__check {
+    color: var(--color-primary);
+  }
+
+  &__name {
+    flex: 1;
+  }
+
+  &__model > span,
+  &__name,
+  &__option small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__footer {
+    margin-top: 4px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle);
+    button {
+      width: 100%;
+      justify-content: flex-start;
+    }
+  }
+
+  &__send {
+    border: 0;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    width: 29px;
+    height: 29px;
+    flex: none;
+    border-radius: 50%;
+    color: var(--on-primary);
+    background: var(--color-primary);
+    transition:
+      background-color var(--duration-fast) ease,
+      color var(--duration-fast) ease,
+      filter var(--duration-fast) ease;
+
+    &:enabled:hover {
+      filter: brightness(1.12);
+    }
+
+    &:disabled {
+      background: var(--border-control);
+      color: var(--text-muted);
+      cursor: default;
+    }
+
+    &--busy {
+      background: var(--text-primary);
+      color: var(--bg-field);
+    }
+  }
+}

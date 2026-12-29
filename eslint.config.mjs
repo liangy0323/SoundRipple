@@ -115,6 +115,7 @@ export default ts.config(
     rules: {
       'vue/multi-word-component-names': 'off',
       'vue/block-order': ['error', { order: ['template', 'script', 'style'] }],
+      'vue/padding-line-between-blocks': ['error', 'always'],
       'vue/component-api-style': ['error', ['script-setup']],
       'vue/define-emits-declaration': ['error', 'type-literal'],
       'vue/component-name-in-template-casing': ['error', 'kebab-case'],

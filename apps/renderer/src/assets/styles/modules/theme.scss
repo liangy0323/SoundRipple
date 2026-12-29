@@ -11,19 +11,44 @@
   --line-height-compact: 1.4;
   --radius-sm: 6px;
   --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-round: 999px;
+  --font-sans: 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei UI', system-ui, sans-serif;
+  --font-mono: 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+  --font-size-title: 24px;
+  --control-sm: 28px;
+  --control-md: 34px;
+  --control-lg: 40px;
   --layout-titlebar-height: 36px;
   --layout-sidebar-width: 224px;
   --layout-sidebar-collapsed-width: 64px;
   --duration-fast: 140ms;
+  --duration-enter: 180ms;
   --duration-layout: 220ms;
+  --duration-dialog: 250ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-dialog-enter: cubic-bezier(0, 0, 0.2, 1);
+  --ease-dialog-leave: cubic-bezier(0.4, 0, 1, 1);
 
-  /* 控件状态随当前主题的强调色变化，关闭键使用固定警示色。 */
+  --color-white: #fff;
+  --color-mint: #2dd4bf;
+
+  /* 主色色阶随主题切换，数字表示混入白色或黑色的成数。 */
+  @for $step from 1 through 9 {
+    --color-primary-light-#{$step}: color-mix(in srgb, var(--color-primary), var(--color-white) #{$step * 10%});
+    --color-primary-dark-#{$step}: color-mix(in srgb, var(--color-primary), #000 #{$step * 10%});
+  }
+
+  /* 实心主按钮使用白字，背景按主题单独取色。 */
+  --color-primary-contrast: #fff;
+  --color-primary-hover: color-mix(in srgb, var(--color-primary) 88%, var(--text-primary));
   --color-primary-soft: color-mix(in srgb, var(--color-primary) 13%, transparent);
+  --loading-mask-bg: color-mix(in srgb, var(--bg-panel) 94%, transparent);
   --border-workspace: 1px solid var(--border-subtle);
   --outline-focus: 2px solid var(--focus-ring-color);
   --status-danger-solid: #c93228;
   --color-danger-contrast: #fff;
+
   /* 外壳承载标题栏和侧栏，工作区底色与主进程创建窗口时的底色保持一致。 */
   --body-bg-color: var(--bg-shell);
   --header-bg-color: var(--bg-shell);
@@ -31,6 +56,13 @@
   --bg-canvas: var(--bg-workspace);
   --text-color: var(--text-primary);
   --focus-ring-color: var(--color-primary);
+  --focus-halo: 0 0 0 3px var(--color-primary-soft);
+  --segmented-edge: var(--border-subtle);
+  --color-danger-soft: color-mix(in srgb, var(--status-danger) 12%, transparent);
+  --color-warning-soft: color-mix(in srgb, var(--status-warning) 12%, transparent);
+  --color-success-soft: color-mix(in srgb, var(--status-success) 12%, transparent);
+  --color-info-soft: color-mix(in srgb, var(--status-info) 12%, transparent);
+  --disabled-opacity: 0.45;
 }
 
 :root[data-theme='light'] {
@@ -43,6 +75,27 @@
   --text-secondary: #505069;
   --border-subtle: #ededf3;
   --color-primary: #0d8a7e;
+  --color-primary-solid: var(--color-primary);
+  --color-primary-solid-hover: var(--color-primary-hover);
+  --on-primary: #fff;
+  --bg-panel: #fff;
+  --bg-field: #fff;
+  --bg-floating: #fff;
+  --text-muted: #707482;
+  --border-control: #dcdfe9;
+  --border-hover: #aeb1c1;
+  --segmented-track: #f0f1f7;
+  --segmented-active: #fff;
+  --status-success: #14844e;
+  --status-warning: #a56610;
+  --status-danger: #c93242;
+  --status-info: #3167c4;
+  --backdrop: rgb(15 18 32 / 32%);
+  --shadow-floating: 0 6px 24px rgb(21 24 51 / 10%), 0 1px 4px rgb(21 24 51 / 6%);
+  --shadow-control: 0 1px 3px rgb(21 24 51 / 12%);
+  --tooltip-bg: #252733;
+  --tooltip-text: #fff;
+  --switch-thumb: #fff;
 }
 
 :root[data-theme='dark'] {
@@ -54,5 +107,35 @@
   --text-primary: #f0f0f0;
   --text-secondary: #a3a3a3;
   --border-subtle: rgb(255 255 255 / 6.5%);
-  --color-primary: #2dd4bf;
+  --color-primary: var(--color-mint);
+  --color-primary-solid: var(--color-primary-dark-4);
+  --color-primary-solid-hover: var(--color-primary-dark-5);
+  --on-primary: #072c28;
+  --bg-panel: #202020;
+  --bg-field: #1a1a1a;
+  --bg-floating: #2a2a2a;
+  --text-muted: #969696;
+  --border-control: #3e3e3e;
+  --border-hover: #616161;
+  --segmented-track: #171717;
+  --segmented-active: #393939;
+  --status-success: #56d99b;
+  --status-warning: #efb95b;
+  --status-danger: #ff818a;
+  --status-info: #83b4ff;
+  --backdrop: rgb(0 0 0 / 56%);
+  --shadow-floating: 0 8px 32px rgb(0 0 0 / 30%), 0 2px 6px rgb(0 0 0 / 14%);
+  --shadow-control: 0 1px 3px rgb(0 0 0 / 24%);
+  --tooltip-bg: #ededee;
+  --tooltip-text: #222;
+  --switch-thumb: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-enter: 0ms;
+    --duration-layout: 0ms;
+    --duration-dialog: 0ms;
+  }
 }

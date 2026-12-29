@@ -2,8 +2,10 @@
   <div class="app-shell">
     <app-titlebar :is-collapsed="isCollapsed" @toggle-collapse="handleToggleSidebar" />
     <div class="app-shell__body">
-      <app-sidebar :is-collapsed="isCollapsed" />
-      <main class="app-shell__workspace" aria-label="主工作区"></main>
+      <app-sidebar :is-collapsed="isCollapsed">
+        <slot name="sidebar" :is-collapsed="isCollapsed" />
+      </app-sidebar>
+      <main class="app-shell__workspace" aria-label="主工作区"><slot /></main>
     </div>
   </div>
 </template>

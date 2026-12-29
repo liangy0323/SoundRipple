@@ -1,0 +1,60 @@
+.base-select {
+  justify-content: space-between;
+  &:has(option:checked[value='']) {
+    color: var(--text-muted);
+  }
+  @supports (appearance: base-select) {
+    &,
+    &::picker(select) {
+      appearance: base-select;
+    }
+    &::picker-icon {
+      content: '';
+      width: 7px;
+      height: 7px;
+      margin: -3px 3px 0 0;
+      border: solid var(--text-secondary);
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+    &:open::picker-icon {
+      transform: rotate(225deg);
+      margin-top: 4px;
+    }
+    &::picker(select) {
+      margin-block: 5px;
+      padding: 4px;
+      background: var(--bg-floating);
+      border: 1px solid var(--border-control);
+      color: var(--text-primary);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-floating);
+      font-size: var(--font-size-md);
+      max-height: min(300px, 40vh);
+    }
+    option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      &:enabled:hover,
+      &:focus-visible {
+        background: var(--bg-hover);
+        outline: none;
+      }
+      &:checked {
+        color: var(--color-primary);
+        background: var(--color-primary-soft);
+      }
+      &::checkmark {
+        order: 1;
+      }
+      &:disabled {
+        cursor: not-allowed;
+        opacity: var(--disabled-opacity);
+      }
+    }
+  }
+}

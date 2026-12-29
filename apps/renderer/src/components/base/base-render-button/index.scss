@@ -1,0 +1,48 @@
+.base-render-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  transition: transform var(--duration-fast) var(--ease-out);
+
+  &:focus-visible {
+    border-radius: var(--radius-lg);
+  }
+
+  &:hover,
+  &:focus-visible {
+    transform: scale(1.05);
+
+    .base-render-button__hint {
+      visibility: visible;
+      opacity: 1;
+    }
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &__hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: absolute;
+    right: calc(100% + 4px);
+    padding: 6px 10px;
+    border-radius: var(--radius-md);
+    white-space: nowrap;
+    font-size: var(--font-size-sm);
+    color: var(--tooltip-text);
+    background: var(--tooltip-bg);
+    pointer-events: none;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity var(--duration-fast);
+  }
+}

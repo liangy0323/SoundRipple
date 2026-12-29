@@ -8,7 +8,47 @@ body {
   margin: 0;
   background: var(--body-bg-color);
   color: var(--text-color);
-  font:
-    var(--font-size-base) / var(--line-height-body) system-ui,
-    sans-serif;
+  font: var(--font-size-base) / var(--line-height-body) var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+  accent-color: var(--color-primary);
+}
+
+button:enabled,
+select:enabled {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: var(--outline-focus);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-primary) 32%, transparent);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--radius-round);
+  background: var(--border-hover);
+  background-clip: padding-box;
 }

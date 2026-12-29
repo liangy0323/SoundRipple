@@ -16,6 +16,7 @@
         <span v-if="!props.isCollapsed" class="app-sidebar__brand-name">SoundRipple</span>
       </div>
     </div>
+    <slot />
   </aside>
 </template>
 
@@ -59,7 +60,9 @@ const props = defineProps<Props>();
     flex: none;
     align-items: center;
     height: 64px;
-    /* 将图标固定在窄侧栏的中线上，收起动画期间避免图标横跳。 */
+    /*
+     * 将图标固定在窄侧栏的中线上，收起动画期间避免图标横跳。
+     */
     padding-left: calc((var(--layout-sidebar-collapsed-width) - var(--logo-size)) / 2);
     user-select: none;
   }

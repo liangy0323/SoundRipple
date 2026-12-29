@@ -1,7 +1,10 @@
 import { DEFAULT_THEME_MODE } from '@soundripple/shared';
 import type { ThemeMode } from '@soundripple/shared';
 
-// 桌面端读取主进程在创建窗口前设置的 nativeTheme，浏览器预览和服务端渲染使用默认主题。
+/**
+ * 桌面端读取主进程在创建窗口前设置的 nativeTheme，浏览器预览和服务端渲染使用默认主题。
+ * @returns
+ */
 const getInitialTheme = (): ThemeMode => {
   if (typeof window === 'undefined' || !window.electronAPI) return DEFAULT_THEME_MODE;
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

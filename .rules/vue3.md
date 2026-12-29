@@ -8,6 +8,8 @@
 
 全仓 Vue 单文件组件的顶层块必须按 **`<template>` → `<script setup lang="ts">` → `<style lang="scss" scoped>`** 排列。没有样式时省略样式块，外置 SCSS 的 `<style src="…">` 也必须放在最后。由 ESLint 的 `vue/block-order` 统一检查。
 
+顶层块之间留一个空行，由 ESLint 的 `vue/padding-line-between-blocks` 检查。脚本中各职责分组之间、独立方法之间留一个空行，注释紧贴对应声明。
+
 仅使用 Composition API（严禁 Options API）。脚本内部按以下顺序组织，不存在的分组省略：
 
 1. import 分组（vue → 引擎/服务 → 组件 → composables → store → 工具 → 常量 → 类型声明 → 样式）
