@@ -5,3 +5,4 @@ export * from './modules/sidebar';
 export * from './modules/workbench';
 export * from './modules/voice';
 export * from './modules/silk-wave';
+export * from './modules/episode';

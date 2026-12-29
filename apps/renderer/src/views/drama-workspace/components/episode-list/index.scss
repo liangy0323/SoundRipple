@@ -1,0 +1,150 @@
+.episode-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0 var(--page-scroll-end) var(--page-inset-block) var(--page-inset);
+  list-style: none;
+
+  &__row,
+  &__number,
+  &__title,
+  &__state,
+  &__action {
+    display: flex;
+    align-items: center;
+  }
+
+  &__row {
+    width: 100%;
+    min-height: 61px;
+    padding: 14px 20px;
+    text-align: left;
+    border: 0;
+    border-radius: var(--radius-lg);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+    transition: background-color var(--duration-fast);
+
+    &[data-recent='true'] {
+      background: color-mix(in srgb, var(--color-primary) 6%, var(--bg-card));
+    }
+    &:has(.episode-list__excerpt) {
+      min-height: 78px;
+    }
+    &:is(:hover, :focus-visible) {
+      background: var(--bg-card-hover);
+    }
+    &[data-recent='true'] .episode-list__number {
+      color: var(--hero-action);
+      font-weight: 600;
+    }
+  }
+
+  // 任务球出现时让整列操作保持对齐，滚到最后一集也能点击。
+  &--tasks &__row {
+    padding-right: max(20px, calc(88px - var(--gutter)));
+  }
+
+  &__number {
+    flex: none;
+    min-width: 76px;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+    b {
+      font-size: var(--font-size-subtitle);
+      font-weight: 600;
+    }
+  }
+
+  &__copy {
+    flex: 1;
+    min-width: 0;
+    padding-right: 16px;
+  }
+
+  &__title {
+    gap: 10px;
+    strong {
+      font-size: var(--font-size-subtitle);
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    small {
+      flex: none;
+      padding: 1px 7px;
+      font-size: var(--font-size-sm);
+      background: var(--color-primary-soft);
+      color: var(--hero-action);
+      border-radius: var(--radius-sm);
+    }
+  }
+
+  &__title strong,
+  &__excerpt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__excerpt {
+    display: block;
+    margin-top: 3px;
+    color: var(--text-muted);
+  }
+
+  &__state {
+    gap: 7px;
+    width: clamp(110px, 12cqw, 138px);
+    color: var(--text-muted);
+    &::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--border-hover);
+    }
+    &[data-stage='done'] {
+      color: var(--status-success);
+    }
+    &:not([data-stage='source'])::before {
+      background: currentColor;
+    }
+    &[data-stage='cast'],
+    &[data-stage='review'],
+    &[data-stage='produce'] {
+      color: var(--color-primary);
+    }
+  }
+
+  &__progress {
+    width: clamp(110px, 12cqw, 138px);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-primary);
+    &[data-paused='true'] {
+      color: var(--status-warning);
+    }
+    progress {
+      color: inherit;
+      display: block;
+      width: 88px;
+      height: 3px;
+      margin-top: 3px;
+      border-radius: var(--radius-round);
+      overflow: hidden;
+      &::-webkit-progress-bar {
+        background: var(--border-control);
+      }
+      &::-webkit-progress-value {
+        background: currentColor;
+      }
+    }
+  }
+
+  &__action {
+    color: var(--hero-action);
+    font-weight: 600;
+    gap: 8px;
+  }
+}

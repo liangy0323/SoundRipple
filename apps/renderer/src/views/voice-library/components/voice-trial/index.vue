@@ -47,7 +47,7 @@
 </template>
 
 <script setup lang="ts">
-import VoiceAvatar from '../voice-avatar/index.vue';
+import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 
 /**
  * 注册就绪后进入试听。

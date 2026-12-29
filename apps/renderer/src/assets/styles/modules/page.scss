@@ -1,0 +1,68 @@
+/* 统一内容边距，允许头部和滚动列表分别应用，滚动容器本身保持全宽。 */
+.page,
+.page-content {
+  --page-inset: max(var(--gutter), calc((100cqw - 1460px) / 2 + var(--gutter)));
+  --page-inset-block: clamp(18px, 3.5vh, 42px);
+
+  @media (max-height: 780px) {
+    --page-inset-block: 16px;
+  }
+}
+
+/* 列表页的头部按内容占高，只有剩余空间交给滚动区。 */
+.page {
+  /* 列表从右侧留白扣除滚动条占宽，卡片与筛选栏保持对齐。 */
+  --page-scroll-end: calc(var(--page-inset) + 100% - 100cqw);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+
+  &__body {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  &__empty {
+    height: 100%;
+    overflow: auto;
+  }
+
+  &__header {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+
+    h1 {
+      margin: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      font-size: var(--font-size-title);
+      font-weight: 650;
+    }
+
+    small {
+      margin-left: 12px;
+      color: var(--text-muted);
+      font-size: var(--font-size-md);
+      font-weight: 400;
+    }
+
+    @media (max-height: 780px) {
+      margin-bottom: 12px;
+    }
+  }
+}
+
+/* 工作台滚动内容与各工坊的固定头部共用左右边距。 */
+.page-content {
+  width: 100%;
+  padding: var(--page-inset-block) var(--page-inset);
+}

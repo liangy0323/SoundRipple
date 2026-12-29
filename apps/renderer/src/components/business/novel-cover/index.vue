@@ -1,7 +1,7 @@
 <template>
-  <span class="novel-cover" :class="'novel-cover--' + props.cover" aria-hidden="true">
-    <img :src="COVER_PRESETS[props.cover].src" alt="" draggable="false" />
-    <svg viewBox="0 0 100 100" fill="currentColor">
+  <span class="novel-cover" :class="preset && 'novel-cover--' + preset" aria-hidden="true">
+    <img :src="preset ? COVER_PRESETS[preset].src : customUrl" alt="" draggable="false" />
+    <svg v-if="preset" viewBox="0 0 100 100" fill="currentColor">
       <text v-for="(line, index) in lines" :key="index" x="7" :y="8 + size * (index + 0.9)" :font-size="size">
         {{ line }}
       </text>
@@ -11,17 +11,18 @@
 </template>
 
 <script setup lang="ts">
+import { useObjectUrl } from '@/composables';
 import { COVER_PRESETS } from '@/constants';
-import type { CoverPreset } from '@/types';
+import type { DramaCover } from '@/types';
 
 /**
  * 侧栏、作品卡片与封面选择器按相同比例排版。
  */
 interface Props {
   /**
-   * 方形插画的预设标识。
+   * 预设标识或已裁剪的本地图片。
    */
-  cover: CoverPreset;
+  cover: DramaCover;
   /**
    * 完整作品名由外层展示，封面只保留可读的短标题。
    */
@@ -29,6 +30,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+
+const preset = computed(() => (typeof props.cover === 'string' ? props.cover : undefined));
+const customUrl = useObjectUrl(() => (typeof props.cover === 'string' ? undefined : props.cover));
 
 const characters = computed(() => Array.from(props.title.trim() || '作品名称'));
 

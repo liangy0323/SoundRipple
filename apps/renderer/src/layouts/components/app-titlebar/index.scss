@@ -7,26 +7,19 @@
   background: var(--bg-shell);
   user-select: none;
 
-  &__navigation,
-  &__controls {
+  &__navigation {
     display: flex;
     align-items: center;
     gap: 2px;
     -webkit-app-region: no-drag;
   }
 
-  &__drag {
-    flex: 1;
-    height: 100%;
-    -webkit-app-region: drag;
-  }
-
   &__button {
     position: relative;
     display: grid;
     place-items: center;
-    width: 38px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     padding: 0;
     border: 0;
     border-radius: var(--radius-sm);
@@ -54,20 +47,5 @@
       background: var(--bg-hover);
       color: var(--text-primary);
     }
-
-    &[aria-pressed='true'] {
-      background: var(--color-primary-soft);
-      color: var(--color-primary);
-    }
-
-    &--close:enabled:hover {
-      color: var(--color-danger-contrast);
-      background: var(--status-danger-solid);
-    }
-  }
-
-  &__navigation &__button {
-    width: 28px;
-    height: 28px;
   }
 }

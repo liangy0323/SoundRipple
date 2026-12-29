@@ -84,10 +84,9 @@
 </template>
 
 <script setup lang="ts">
-import { useTheme } from '@/composables';
+import { useObjectUrl, useTheme } from '@/composables';
 import { SilkWaveRenderer } from '@/engine/voice-wave/silk-wave';
 import { inspectVoiceSample } from '@/utils';
-import { useSampleUrl } from '../../composables/use-sample-url';
 
 /**
  * 记录入口只提供模拟时长，不制造虚假的音频文件。
@@ -139,7 +138,7 @@ const { themeMode } = useTheme();
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const sample = shallowRef<File>();
 const ready = computed(() => duration.value >= 2 && !recording.value && !checking.value && !error.value);
-const url = useSampleUrl(() => (ready.value ? sample.value : undefined));
+const url = useObjectUrl(() => (ready.value ? sample.value : undefined));
 const fault = computed(() => checked.value && scenario.value !== 'ok');
 const hint = computed(() => {
   if (error.value) return error.value;

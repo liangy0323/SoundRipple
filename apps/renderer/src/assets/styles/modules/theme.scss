@@ -4,6 +4,7 @@
   --font-size-sm: 12px;
   --font-size-md: 13px;
   --font-size-base: 14px;
+  --font-size-subtitle: 15px;
   --font-size-lg: 16px;
   --font-size-display: 18px;
   --font-size-xl: 20px;
@@ -31,9 +32,13 @@
   --ease-dialog-leave: cubic-bezier(0.4, 0, 1, 1);
 
   --color-white: #fff;
+  --color-black: #000;
   --color-mint: #2dd4bf;
   --cover-gold: #fff0bb;
   --cover-ink: #064d42;
+  --hero-cover-shadow: 0 6px 16px rgb(5 43 41 / 16%), 0 1px 3px rgb(5 43 41 / 7%);
+  --hero-radius: 16px;
+  --hero-title-size: 26px;
   --bg-card: color-mix(in srgb, var(--bg-panel) 94%, var(--bg-hover));
   --bg-card-hover: color-mix(in srgb, var(--bg-card) 35%, var(--bg-hover));
   --workbench-wave: color-mix(in srgb, var(--text-muted) 57%, transparent);
@@ -44,7 +49,7 @@
   /* 主色色阶随主题切换，数字表示混入白色或黑色的成数。 */
   @for $step from 1 through 9 {
     --color-primary-light-#{$step}: color-mix(in srgb, var(--color-primary), var(--color-white) #{$step * 10%});
-    --color-primary-dark-#{$step}: color-mix(in srgb, var(--color-primary), #000 #{$step * 10%});
+    --color-primary-dark-#{$step}: color-mix(in srgb, var(--color-primary), var(--color-black) #{$step * 10%});
   }
 
   /* 实心主按钮使用白字，背景按主题单独取色。 */
@@ -75,6 +80,9 @@
 
 :root[data-theme='light'] {
   color-scheme: light;
+  --hero-tint: 11%;
+  --hero-scene-opacity: 0.54;
+  --hero-action: var(--cover-ink);
   --bg-card: #f8f9fc;
   --bg-card-hover: #f0f2f7;
   --voice-studio-bg: #f4f5f8;
@@ -117,6 +125,9 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --hero-tint: 21%;
+  --hero-scene-opacity: 0.42;
+  --hero-action: var(--color-primary);
   --workbench-art: #131b20;
   --workbench-line-filter: none;
   --workbench-book: linear-gradient(115deg, #0a161a, #17292e 65%, var(--workbench-art));

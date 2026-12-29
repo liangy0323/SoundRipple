@@ -1,29 +1,15 @@
 <template>
   <component :is="preview" v-if="preview" />
   <template v-else>
-    <app-shell v-model:current="current" :recent-episodes="recentEpisodes" @open-settings="isSettingsOpen = true">
-      <voice-library v-if="current === 'voices'" v-model="voices" />
-      <workbench
-        v-else
-        v-model:current="current"
-        v-model:dramas="dramas"
-        :recent-episodes="recentEpisodes"
-        :activity="activity"
-        :voice-count="voices.length"
-      />
-    </app-shell>
-    <appearance-settings v-model="isSettingsOpen" />
+    <router-view />
+    <work-dialog />
   </template>
 </template>
 
 <script setup lang="ts">
-import AppShell from './layouts/index.vue';
-import AppearanceSettings from './layouts/components/appearance-settings/index.vue';
-import VoiceLibrary from './views/voice-library/index.vue';
-import Workbench from './views/workbench/index.vue';
+import WorkDialog from '@/components/business/work-dialog/index.vue';
 import { useTheme } from '@/composables';
-import { getRecentEpisodes } from '@/utils';
-import type { CreationActivity, Drama, Voice } from '@/types';
+import { useStudioStore } from '@/stores';
 
 // 验收页和示例数据仅用于开发，默认启动时直接展示工作台。
 const preview =
@@ -33,19 +19,15 @@ const preview =
 
 const { themeMode } = useTheme();
 
-const isSettingsOpen = ref(false);
-const current = ref('home');
-const dramas = shallowRef<readonly Drama[]>([]);
-const recentEpisodes = computed(() => getRecentEpisodes(dramas.value));
-const activity = shallowRef<CreationActivity>({});
-const voices = shallowRef<readonly Voice[]>([]);
-
 if (process.env.NODE_ENV === 'development' && !preview) {
+  const studio = useStudioStore();
+  const { dramas, activity, voices } = storeToRefs(studio);
   void import('./views/component-preview/workbench')
-    .then(({ previewDramas, previewVoices, createPreviewActivity }) => {
+    .then(({ previewDramas, previewVoices, seedPreviewSessions, createPreviewActivity }) => {
       dramas.value = [...dramas.value, ...previewDramas];
       activity.value = createPreviewActivity();
       voices.value = [...voices.value, ...previewVoices];
+      seedPreviewSessions(studio);
     })
     .catch((error) => console.error('加载工作台示例失败。', error));
 }

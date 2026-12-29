@@ -5,8 +5,9 @@ import type { Drama, RecentEpisode } from '@/types';
  */
 export const getRecentEpisodes = (dramas: readonly Drama[]): RecentEpisode[] => {
   const items: RecentEpisode[] = [];
-  for (const { dramaTitle, cover, edited, latest } of dramas) {
-    if (latest) items.push({ ...latest, dramaTitle, cover, edited });
+  for (const { id: dramaId, dramaTitle, cover, edited, episodes, latestId } of dramas) {
+    const latest = episodes.find((episode) => episode.id === latestId);
+    if (latest) items.push({ ...latest, dramaId, dramaTitle, cover, edited });
     if (items.length === 3) break;
   }
   return items;

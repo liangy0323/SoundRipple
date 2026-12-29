@@ -21,7 +21,7 @@
     <section class="preview">
       <header class="preview__head">
         <h1>{{ heading }}</h1>
-        <span v-if="group === 'all'" class="preview__count">19 个组件</span>
+        <span v-if="group === 'all'" class="preview__count">20 个组件</span>
         <div class="preview__tools">
           <base-button variant="ghost" icon="RotateCcw" @click="handleReset">重置示例</base-button>
           <theme-options aria-label="主题" />
@@ -190,6 +190,14 @@
               </div>
             </article>
             <article class="preview__panel preview__panel--full">
+              <h2>空状态 <small>Sound Empty</small></h2>
+              <div class="preview__sparks">
+                <sound-empty title="还没有作品" description="跟随主题" :size="180" />
+                <sound-empty title="暂无系统音色" description="自定义蓝色" color="var(--status-info)" :size="180" />
+                <sound-empty title="没有找到匹配的剧集" description="自定义紫色" color="var(--wave-bgm)" :size="180" />
+              </div>
+            </article>
+            <article class="preview__panel preview__panel--full">
               <h2>星光加载 <small>Spark Loading</small></h2>
               <div class="preview__sparks">
                 <div class="preview__row">
@@ -284,6 +292,7 @@
 
 <script setup lang="ts">
 import AppShell from '@/layouts/index.vue';
+import SoundEmpty from '@/components/business/sound-empty/index.vue';
 import ThemeOptions from '@/layouts/components/appearance-settings/theme-options.vue';
 import PromptPreview from './prompt-preview.vue';
 import RenderPreview from './render-preview.vue';

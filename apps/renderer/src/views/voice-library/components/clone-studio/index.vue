@@ -122,9 +122,9 @@
 
 <script setup lang="ts">
 import VoiceCapture from '../voice-capture/index.vue';
-import VoiceAvatar from '../voice-avatar/index.vue';
+import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 import VoiceTrial from '../voice-trial/index.vue';
-import { useSampleUrl } from '../../composables/use-sample-url';
+import { useObjectUrl } from '@/composables';
 import { VOICE_AGES, VOICE_GENDERS } from '@/constants';
 import type { Voice } from '@/types';
 
@@ -166,7 +166,7 @@ const editing = !!props.voice;
 const step = ref(editing ? 1 : 0);
 const sample = shallowRef<File>();
 const duration = ref(0);
-const url = useSampleUrl(() => sample.value);
+const url = useObjectUrl(() => sample.value);
 const picker = useTemplateRef<HTMLInputElement>('picker');
 const name = ref(props.voice?.name ?? '');
 const age = ref(props.voice?.age ?? '');

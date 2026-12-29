@@ -1,13 +1,13 @@
 import type { Ref } from 'vue';
 
 /**
- * 只为当前试听的文件创建本地地址，切换文件、关闭弹窗或离开页面时释放。
+ * 为本地音频或图片生成临时地址，切换资源或组件卸载时释放。
  */
-export const useSampleUrl = (sample: () => File | undefined): Ref<string> => {
+export const useObjectUrl = (source: () => Blob | undefined): Ref<string> => {
   const url = ref('');
 
   watch(
-    sample,
+    source,
     (file, _, onCleanup) => {
       const src = file ? URL.createObjectURL(file) : '';
       url.value = src;

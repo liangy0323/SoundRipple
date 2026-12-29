@@ -6,7 +6,7 @@
     aria-label="侧栏"
   >
     <div class="app-sidebar__head">
-      <button type="button" class="app-sidebar__brand" aria-label="回到工作台" @click="current = 'home'">
+      <button type="button" class="app-sidebar__brand" aria-label="回到工作台" @click="router.push({ name: 'home' })">
         <img
           class="app-sidebar__logo"
           :src="soundRippleLogo"
@@ -32,7 +32,7 @@
               :aria-label="item.label"
               :title="props.isCollapsed ? item.label : undefined"
               :aria-current="currentIndex === index ? 'page' : undefined"
-              @click="current = item.id"
+              @click="router.push({ name: item.id })"
             >
               <base-icon :icon="item.icon" :size="19" class="app-sidebar__icon" />
               <span class="app-sidebar__label">{{ item.label }}</span>
@@ -64,8 +64,8 @@
                 type="button"
                 class="app-sidebar__episode"
                 :title="episode.dramaTitle + ' · ' + episode.episodeTitle"
-                :aria-current="current === 'episode:' + episode.id ? 'page' : undefined"
-                @click="current = 'episode:' + episode.id"
+                :aria-current="isCurrentEpisode(episode) ? 'page' : undefined"
+                @click="router.push({ name: 'episode', params: { dramaId: episode.dramaId, episodeId: episode.id } })"
               >
                 <novel-cover class="app-sidebar__poster" :cover="episode.cover" :title="episode.dramaTitle" />
                 <span class="app-sidebar__text">
@@ -100,8 +100,6 @@ import NovelCover from '@/components/business/novel-cover/index.vue';
 import type { RecentEpisode } from '@/types';
 import soundRippleLogo from '@/assets/images/soundripple.svg';
 
-const current = defineModel<string>('current', { default: 'home' });
-
 /**
  * 侧栏宽度由外层布局统一控制。
  */
@@ -130,6 +128,9 @@ interface Emits {
 
 const emits = defineEmits<Emits>();
 
+const route = useRoute();
+const router = useRouter();
+
 const menu = [
   { id: 'home', label: '工作台', icon: 'LayoutGrid' },
   { id: 'dramas', label: '有声剧', icon: 'Headphones' },
@@ -139,14 +140,13 @@ const menu = [
 const listId = useId();
 const isRecentVisible = ref(true);
 
-// 折叠侧栏或打开最近三集之外的作品时，用有声剧入口提示当前位置。
+const isCurrentEpisode = (episode: RecentEpisode): boolean =>
+  route.params.dramaId === episode.dramaId && route.params.episodeId === episode.id;
+
+// 当前单集在侧栏可见时，仅高亮该单集。
 const currentIndex = computed(() => {
-  const hiddenEpisode =
-    current.value.startsWith('episode:') &&
-    (props.isCollapsed ||
-      !isRecentVisible.value ||
-      !props.recentEpisodes?.some((item) => 'episode:' + item.id === current.value));
-  return menu.findIndex((item) => item.id === (hiddenEpisode ? 'dramas' : current.value));
+  if (!props.isCollapsed && isRecentVisible.value && props.recentEpisodes?.some(isCurrentEpisode)) return -1;
+  return menu.findIndex((item) => item.id === route.meta.sidebar);
 });
 </script>
 

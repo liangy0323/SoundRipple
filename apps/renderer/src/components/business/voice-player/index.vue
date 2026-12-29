@@ -26,7 +26,7 @@
 
 <script setup lang="ts">
 import VoiceAvatar from '../voice-avatar/index.vue';
-import { useSampleUrl } from '../../composables/use-sample-url';
+import { useObjectUrl } from '@/composables';
 import type { Voice, VoiceWaveSource } from '@/types';
 
 const wave = defineModel<VoiceWaveSource>('wave');
@@ -56,7 +56,7 @@ interface Emits {
 const emits = defineEmits<Emits>();
 
 const player = useTemplateRef<HTMLAudioElement>('player');
-const url = useSampleUrl(() => props.voice.sample);
+const url = useObjectUrl(() => props.voice.sample);
 const hint = ref('参考原声');
 let context: AudioContext | undefined;
 let analyser: AnalyserNode | undefined;

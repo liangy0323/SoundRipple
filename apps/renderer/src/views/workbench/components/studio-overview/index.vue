@@ -79,9 +79,14 @@ const props = defineProps<Props>();
 const thisYear = new Date().getFullYear();
 const year = ref(thisYear);
 
-const minutes = computed(() =>
-  Math.floor(props.dramas.reduce((sum, item) => sum + (item.latest?.duration ?? 0), 0) / 60)
-);
+const minutes = computed(() => {
+  let seconds = 0;
+  for (const drama of props.dramas) {
+    for (const episode of drama.episodes) seconds += episode.duration ?? 0;
+  }
+  return Math.floor(seconds / 60);
+});
+
 const years = computed(() =>
   Array.from(new Set([thisYear, ...Object.keys(props.activity).map((key) => Number(key.slice(0, 4)))])).sort(
     (a, b) => b - a

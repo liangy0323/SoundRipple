@@ -17,12 +17,14 @@ catalog:
   '@rstest/adapter-rsbuild': 0.12.6
   '@rstest/core': 0.12.6
   '@types/node': 24.19.4
+  cropperjs: 1.7.1
   electron: ^45.6.1
   electron-store: ^11.0.2
   esbuild: 0.28.2
   eslint: 10.4.1
   eslint-config-prettier: 10.1.8
   eslint-plugin-vue: 10.9.0
+  fflate: 0.8.4
   globals: 17.6.0
   husky: 9.1.7
   lint-staged: 17.0.7

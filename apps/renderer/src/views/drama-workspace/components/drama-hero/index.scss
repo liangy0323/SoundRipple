@@ -1,0 +1,125 @@
+.drama-hero {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  overflow: hidden;
+  margin-inline: var(--page-inset);
+  padding: 20px 24px;
+  border-radius: var(--hero-radius);
+  background: color-mix(in srgb, var(--cover-color, var(--color-primary)) var(--hero-tint), var(--bg-card));
+
+  /* 右侧保留封面细节，向左淡出，避免自定义封面里的文字与作品资料叠在一起。 */
+  &__scene {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 auto;
+    width: 56%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 55% 68%;
+    opacity: var(--hero-scene-opacity);
+    mask-image: linear-gradient(to right, transparent, currentColor 90%);
+    pointer-events: none;
+  }
+
+  &__cover {
+    width: 124px;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--hero-cover-shadow);
+  }
+
+  &__info {
+    min-width: 0;
+    width: 52%;
+  }
+
+  &__title,
+  &__meta,
+  &__meta span,
+  &__resume,
+  &__resume button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  h1,
+  &__resume span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: var(--hero-title-size);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+  }
+
+  &__meta,
+  &__resume {
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+  }
+
+  &__meta {
+    margin-top: 6px;
+    flex-wrap: wrap;
+    gap: 6px 19px;
+  }
+
+  &__time {
+    padding-left: 18px;
+    border-left: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    line-height: 1.1;
+  }
+
+  &__resume {
+    margin-top: 18px;
+    gap: 9px;
+    white-space: nowrap;
+    button {
+      flex: none;
+      border: 0;
+      padding: 2px 0;
+      background: transparent;
+      color: var(--hero-action);
+      font-weight: 600;
+      &:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    }
+  }
+
+  @media (max-height: 780px) {
+    padding-block: 14px;
+    &__cover {
+      width: 104px;
+    }
+    &__resume {
+      margin-top: 10px;
+    }
+  }
+
+  @container (width < 900px) {
+    gap: 16px;
+    padding-inline: 18px;
+    &__info {
+      width: 62%;
+    }
+    &__scene {
+      width: 39%;
+    }
+    &__cover {
+      width: 100px;
+    }
+    h1 {
+      font-size: var(--font-size-title);
+    }
+  }
+}

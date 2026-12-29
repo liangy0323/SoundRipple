@@ -1,3 +1,8 @@
+/* 裁剪区域使用固定方形视口，去掉插件默认的蓝色描边。 */
+.image-upload__stage .cropper-view-box {
+  outline: none;
+}
+
 /* 输入、选择和多行编辑共用同一组边框与焦点反馈。 */
 .base-field {
   width: 100%;

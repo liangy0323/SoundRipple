@@ -1,0 +1,38 @@
+.production-preview {
+  display: grid;
+  gap: 10px;
+  strong {
+    color: var(--text-primary);
+    font-size: var(--font-size-lg);
+  }
+  > span,
+  summary span {
+    font-size: var(--font-size-md);
+    color: var(--text-muted);
+  }
+  details {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+  }
+  summary {
+    cursor: pointer;
+    color: var(--text-primary);
+    span {
+      float: right;
+    }
+  }
+  p {
+    font-size: var(--font-size-md);
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+    user-select: text;
+    margin: 10px 0 0;
+  }
+  &__hint {
+    font-size: var(--font-size-md);
+    line-height: 1.8;
+    color: var(--text-secondary);
+    margin-top: 4px;
+  }
+}

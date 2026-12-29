@@ -1,0 +1,51 @@
+.speaker-cast {
+  padding: 0 var(--desk-pad) 20px;
+  &__head,
+  &__row,
+  &__voice {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  &__head {
+    justify-content: space-between;
+    margin-bottom: 18px;
+    font-size: var(--font-size-md);
+    color: var(--text-secondary);
+  }
+  &__row {
+    border-radius: var(--radius-lg);
+    background: var(--bg-card);
+    padding: 16px;
+    margin-bottom: 10px;
+  }
+  &__avatar {
+    width: 44px;
+    flex: none;
+  }
+  &__name {
+    display: grid;
+    gap: 4px;
+    flex: 1;
+    min-width: 0;
+  }
+  strong {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+  }
+  small,
+  p {
+    font-size: var(--font-size-md);
+    color: var(--text-muted);
+  }
+  &__voice {
+    flex: 1;
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+  }
+  &__form {
+    display: grid;
+    gap: 10px;
+  }
+}

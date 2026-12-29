@@ -1,0 +1,126 @@
+.studio-agent {
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-workspace);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  &__header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: none;
+    padding: 15px 16px 15px 21px;
+    border-bottom: var(--border-workspace);
+    strong {
+      font-size: var(--font-size-lg);
+    }
+    svg {
+      color: var(--color-primary);
+    }
+    small {
+      border-radius: var(--radius-sm);
+      padding: 2px 7px;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      font-size: var(--font-size-sm);
+    }
+    button {
+      margin-left: auto;
+    }
+  }
+  &__conversation {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    font-size: var(--font-size-base);
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  &__welcome {
+    text-align: center;
+    padding: clamp(0px, 8vh, 86px) 2px 0;
+    strong {
+      font-size: var(--font-size-display);
+    }
+    p {
+      margin: 8px auto;
+      max-width: 285px;
+      color: var(--text-secondary);
+      font-size: var(--font-size-md);
+    }
+  }
+  &__graphic {
+    height: 96px;
+    position: relative;
+    display: grid;
+    place-items: center;
+    color: var(--color-primary);
+    margin: 0 auto 12px;
+    max-width: 300px;
+    > svg:first-child {
+      position: absolute;
+      width: 100%;
+      mask-image: linear-gradient(90deg, transparent, black 30%, black 70%, transparent);
+    }
+    > svg:last-child {
+      z-index: 1;
+      width: 54px;
+      height: 54px;
+      padding: 12px;
+      border-radius: 50%;
+      background: var(--bg-panel);
+      box-shadow: 0 0 26px var(--color-primary-soft);
+    }
+  }
+  &__question {
+    align-self: flex-end;
+    background: var(--color-primary-soft);
+    max-width: 90%;
+    padding: 8px 14px;
+    border-radius: 14px 14px 3px 14px;
+  }
+  &__answer {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    white-space: pre-wrap;
+    svg {
+      margin-top: 5px;
+      color: var(--color-primary);
+      flex: none;
+    }
+  }
+  &__footer {
+    flex: none;
+    padding: 12px 16px;
+    > small {
+      display: block;
+      text-align: center;
+      margin-top: 9px;
+      color: var(--text-muted);
+      font-size: var(--font-size-sm);
+    }
+  }
+  &__selection,
+  &__shortcuts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  &__selection {
+    color: var(--color-primary);
+  }
+  &__shortcuts {
+    margin-bottom: 12px;
+    button {
+      border-radius: var(--radius-round);
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+  }
+}

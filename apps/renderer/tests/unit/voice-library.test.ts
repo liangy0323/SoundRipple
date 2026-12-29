@@ -1,12 +1,15 @@
 import { expect, it } from '@rstest/core';
+import { createPinia } from 'pinia';
 import { createSSRApp, nextTick, shallowRef } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { idleVoiceWave, voiceWavePath } from '@/engine/voice-wave';
-import VoiceLibrary from '@/views/voice-library/index.vue';
+import { renderPage } from './render-page';
 import CloneStudio from '@/views/voice-library/components/clone-studio/index.vue';
 import VoiceTrial from '@/views/voice-library/components/voice-trial/index.vue';
-import VoiceAvatar from '@/views/voice-library/components/voice-avatar/index.vue';
+import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 import { useVoiceLibrary } from '@/views/voice-library/composables/use-voice-library';
+import { getVoiceFilterOptions } from '@/composables';
+import { useStudioStore } from '@/stores';
 import type { Voice } from '@/types';
 
 const system: Voice = {
@@ -19,8 +22,20 @@ const system: Voice = {
 };
 const clone: Voice = { ...system, id: 'c', source: 'clone', name: '角色试音' };
 
+it('选角按音色标识区分同名音色，排除演示条目，删除后不自动换声', () => {
+  const studio = useStudioStore(createPinia());
+  const sameName = { ...clone, name: system.name };
+  studio.voices = [system, sameName, { ...clone, id: 'preview', preview: true }];
+  expect(studio.availableVoices.get(system.id)).toBe(system);
+  expect(studio.availableVoices.get(clone.id)).toBe(sameName);
+  expect(studio.availableVoices.has('preview')).toBe(false);
+  studio.voices = [system];
+  expect(studio.availableVoices.has(clone.id)).toBe(false);
+  expect(studio.availableVoices.get(system.id)).toBe(system);
+});
+
 it('我的音色默认只展示系统音色，分类入口为系统音色和音色克隆', async () => {
-  const html = await renderToString(createSSRApp(VoiceLibrary, { modelValue: [system, clone] }));
+  const html = await renderPage('/voices', [], [system, clone]);
   expect(html.match(/role="tab"/g)).toHaveLength(2);
   expect(html).not.toContain('<h1');
   expect(html).toContain('voice-avatar--default');
@@ -45,6 +60,23 @@ it('头像声纹保持 60 根短线，预览随时间变化，本地试听响应
     expect(path.match(/M/g)).toHaveLength(60);
     expect(path).not.toContain('NaN');
   }
+});
+
+it('选音筛选只展示实际标签，兼容火山和本地写法，保留新分类并忽略空值', () => {
+  const voices = [
+    system,
+    { ...system, id: 'b', gender: '女', age: ' 青年 ' },
+    { ...system, id: 'c', gender: '男', age: '新年龄段' },
+    { ...system, id: 'd', gender: '  ', age: '' },
+  ];
+  expect(getVoiceFilterOptions(voices, 'age').map((item) => item.label)).toEqual(['全部年龄', '青年', '新年龄段']);
+  expect(getVoiceFilterOptions(voices, 'gender').map((item) => item.label)).toEqual(['全部性别', '女', '男']);
+  const library = useVoiceLibrary(shallowRef(voices));
+  library.gender.value = '女';
+  library.age.value = '青年';
+  expect(library.rows.value.map((item) => item.id)).toEqual(['s', 'b']);
+  library.reset();
+  expect(library.rows.value).toHaveLength(4);
 });
 
 it('年龄、性别与描述联合筛选，切换页签时重置并保留原始计数', async () => {
