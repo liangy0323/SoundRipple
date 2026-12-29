@@ -1,9 +1,9 @@
 import { IPC_CHANNELS } from '@soundripple/shared';
 
-import { confirmWindowClose, getWindowState, setWindowCloseGuard } from '@/core/window-manager';
+import { confirmWindowClose, getWindowState, setWindowCloseGuard } from '@/infrastructure/window';
 import { isWindowCloseGuardReason } from '@/utils';
 
-import { handleRendererRequest } from '../renderer';
+import { handleRendererRequest } from './handle-renderer-request';
 
 /**
  * 将标题栏的状态查询和窗口控制请求应用到已验证的主窗口。

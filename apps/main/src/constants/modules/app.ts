@@ -12,3 +12,8 @@ export const PROD_APP_USER_MODEL_ID = 'com.soundripple.app';
  * 未配置 RENDERER_DEV_PORT 时主进程使用的 Rsbuild 端口，与启动脚本的默认值保持一致。
  */
 export const DEFAULT_RENDERER_DEV_PORT = '3188';
+
+/**
+ * 仅根目录 pnpm dev 启动的桌面进程可写入 .log，修改后重启开发会话生效。
+ */
+export const ENABLE_DEV_LOGS = true;

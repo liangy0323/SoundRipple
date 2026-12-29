@@ -2,21 +2,22 @@
 
 ## 目录职责划分（`apps/main/src/`）
 
-| 目录         | 职责                  | 判断标准                                                   |
-| ------------ | --------------------- | ---------------------------------------------------------- |
-| `main.ts`    | 极简应用入口          | 仅管理单实例锁、生命周期、窗口创建与 IPC 注册              |
-| `constants/` | 主进程静态常量        | 窗口尺寸和应用标识等，统一通过 `index.ts` 导出             |
-| `core/`      | 有状态的核心服务      | 持有单例或进程句柄（窗口、存储、密钥、FFmpeg）             |
-| `agent/`     | AI 导演与独立工作进程 | `bridge.ts` 负责懒启动，`worker.ts` 跑在 `UtilityProcess`  |
-| `ipc/`       | 主进程 ↔ 渲染进程桥接 | `ipcMain.handle` 注册，薄层委托给 `core/` 或 `agent/`      |
-| `types/`     | 主进程私有类型        | 导演进程端口、存储服务等内部契约，统一通过 `index.ts` 导出 |
-| `utils/`     | 环境与路径工具        | 环境判断和开发、打包路径解析，统一通过 `index.ts` 导出     |
+| 目录              | 职责                  | 判断标准                                                            |
+| ----------------- | --------------------- | ------------------------------------------------------------------- |
+| `main.ts`         | 极简应用入口          | 只调用启动函数                                                      |
+| `bootstrap/`      | 应用生命周期          | 主实例取得锁后初始化服务，就绪后注册 IPC 和打开窗口，退出时统一收尾 |
+| `constants/`      | 主进程静态常量        | 窗口尺寸和应用标识等，统一通过 `index.ts` 导出                      |
+| `infrastructure/` | 桌面基础能力          | 按窗口、存储和日志划分，禁止反向依赖启动层或 IPC 注册层             |
+| `agent/`          | AI 导演与独立工作进程 | `bridge.ts` 负责懒启动，`worker.ts` 跑在 `UtilityProcess`           |
+| `ipc/`            | 主进程 ↔ 渲染进程桥接 | 校验来源与参数，通过模块公开接口委托执行                            |
+| `types/`          | 主进程私有类型        | 导演进程端口、存储服务等内部契约，统一通过 `index.ts` 导出          |
+| `utils/`          | 环境与路径工具        | 环境判断和开发、打包路径解析，统一通过 `index.ts` 导出              |
 
 ---
 
 ## 核心原则
 
-1. **`main.ts` 极简**：处理器按业务域拆分到 `ipc/modules/*.ts`，由 `ipc/index.ts` 统一注册，并通过 `ipc/renderer.ts` 校验请求来源。
+1. **`main.ts` 极简**：处理器按业务域拆分到 `ipc/modules/*.ts`，由 `ipc/index.ts` 统一注册。各处理器通过 `ipc/modules/handle-renderer-request.ts` 校验请求来源并关联开发日志。
 2. **Preload 纯桥接**：`packages/preload` 仅通过 `contextBridge.exposeInMainWorld('electronAPI', bridge)` 暴露最小安全 API，以及 `MessagePort` 原生透传，不承载任何业务逻辑。
 3. **API 按模块分组**：`window.electronAPI` 按 `window` / `theme` / `app` / `file` / `export` / `agent` 分组。业务事件使用专用订阅方法，例如 `window.onStateChanged`，并返回对应的注销函数。
 4. **类型与通道在 `shared` 统一声明**：IPC 通道常量与 `IpcBridge` 类型分别集中在 `packages/shared/src/constants/modules/ipc.ts` 和 `packages/shared/src/types/modules/electron.ts`。

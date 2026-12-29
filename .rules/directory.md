@@ -75,16 +75,19 @@ packages/shared/src/
 
 ```text
 apps/main/src/
-├── main.ts                   # 入口（仅负责单实例锁、生命周期、创建窗口与 registerIpcHandlers）
+├── main.ts                   # 只调用 startMainApplication
+├── bootstrap/                # 单实例锁、就绪后注册 IPC、打开主窗口、退出收尾
 ├── constants/                # 主进程常量（index.ts + modules/*.ts）
-├── core/                     # 有状态核心服务（window-manager / store-service / secret-store / ffmpeg-exporter）
-├── agent/                    # AI 导演模块（bridge.ts 主进程懒启桥接 + worker.ts UtilityProcess 独立进程入口）
+├── infrastructure/
+│   ├── window/               # 主窗口、主题应用与关闭保护
+│   ├── storage/              # 按需打开本地偏好存储，读写主题和窗口位置
+│   └── logging/              # 开发日志、窗口诊断与 IPC 追踪
 ├── ipc/                      # IPC 模块化注册（index.ts + modules/*.ts）
 ├── types/                    # 主进程私有类型（index.ts + modules/*.ts）
 └── utils/                    # 环境判断与路径工具（index.ts + modules/*.ts）
 ```
 
-主进程和渲染端共用的类型通过 `@soundripple/shared` 访问，维护位置为 `packages/shared/src/types/`。
+主进程和渲染端共用的类型通过 `@soundripple/shared` 访问，维护位置为 `packages/shared/src/types/`。跨目录访问基础能力时使用 `@/infrastructure/<能力名>` 的公开入口。业务模块和 Agent 在有具体用例时再建立。
 
 ---
 

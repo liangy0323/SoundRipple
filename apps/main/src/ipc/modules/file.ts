@@ -10,7 +10,7 @@ import type {
   FilePickSaveResult,
 } from '@soundripple/shared';
 
-import { handleRendererRequest } from '../renderer';
+import { handleRendererRequest } from './handle-renderer-request';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);

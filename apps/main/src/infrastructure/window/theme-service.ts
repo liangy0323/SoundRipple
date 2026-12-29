@@ -2,14 +2,17 @@ import { BrowserWindow, nativeTheme } from 'electron';
 import { DEFAULT_THEME_MODE, THEME_BACKGROUND_COLORS } from '@soundripple/shared';
 import type { ThemeMode } from '@soundripple/shared';
 
-import { persistThemeMode, readThemeMode } from './store-service';
+import { logDiagnostic } from '@/infrastructure/logging';
+import { persistThemeMode, readThemeMode } from '@/infrastructure/storage';
 
 /**
- * 读取上次保存的桌面主题。未设置或遇到无效值时使用默认深色主题。
+ * 在创建窗口前应用本地偏好，返回与渲染端首屏一致的主题。无有效偏好时使用默认深色。
  */
-export const getThemeMode = (): ThemeMode => {
-  const mode = readThemeMode();
-  return mode === 'light' || mode === 'dark' ? mode : DEFAULT_THEME_MODE;
+export const applyInitialTheme = (): ThemeMode => {
+  const saved = readThemeMode();
+  const mode = saved === 'light' || saved === 'dark' ? saved : DEFAULT_THEME_MODE;
+  nativeTheme.themeSource = mode;
+  return mode;
 };
 
 /**
@@ -29,4 +32,5 @@ export const setThemeMode = (mode: unknown): void => {
       window.setBackgroundColor(THEME_BACKGROUND_COLORS[mode]);
     }
   }
+  logDiagnostic('theme', 'changed', { meta: { mode } });
 };

@@ -3,7 +3,7 @@ import { app } from 'electron';
 import { IPC_CHANNELS } from '@soundripple/shared';
 import type { AppRuntimeInfo } from '@soundripple/shared';
 
-import { handleRendererRequest } from '../renderer';
+import { handleRendererRequest } from './handle-renderer-request';
 
 /**
  * 清洗系统返回的处理器型号文本，去除多余空格与商标符号

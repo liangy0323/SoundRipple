@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { createDevConsole } from './dev-console.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -174,7 +175,17 @@ try {
   shutdown.signal.throwIfAborted();
   terminal.begin('electron');
   const shown = Promise.withResolvers();
-  const electron = runPnpm(['--filter', '@soundripple/main', 'exec', 'electron', '.'], env, shown.resolve);
+  // 仅根项目 pnpm dev 启动的桌面进程允许写盘，忽略终端中残留的日志目录。
+  const desktopEnv = { ...env };
+  delete desktopEnv.SOUNDRIPPLE_DEV_ROOT;
+  if (
+    !isVerbose &&
+    process.env.npm_lifecycle_event === 'dev' &&
+    process.env.npm_config_user_agent?.startsWith('pnpm/')
+  ) {
+    desktopEnv.SOUNDRIPPLE_DEV_ROOT = fileURLToPath(root);
+  }
+  const electron = runPnpm(['--filter', '@soundripple/main', 'exec', 'electron', '.'], desktopEnv, shown.resolve);
   const timeout = setTimeout(() => shown.reject(new Error('等待主窗口显示超时，请检查 Electron 日志。')), 60_000);
   try {
     await Promise.race([

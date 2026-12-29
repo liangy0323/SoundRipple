@@ -41,6 +41,17 @@ const sourceRestrictions = [
   },
 ];
 
+const mainImportRestrictions = [
+  {
+    group: ['@soundripple/renderer*'],
+    message: 'Main 进程严禁直接 import renderer 源码，运行时按产物路径加载。',
+  },
+  {
+    group: ['**/infrastructure/*/*'],
+    message: '请通过 @/infrastructure/<能力名> 访问公开接口，模块内部使用相对路径。',
+  },
+];
+
 export default ts.config(
   {
     ignores: [
@@ -226,18 +237,25 @@ export default ts.config(
   },
 
   /**
-   * 架构边界守卫 #3：apps/main 禁止直接依赖 renderer 源码
+   * 架构边界守卫 #3：主进程通过各基础模块的公开入口访问桌面能力。
    */
   {
     files: ['apps/main/**/*.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: mainImportRestrictions }],
+    },
+  },
+  {
+    files: ['apps/main/src/infrastructure/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
+            ...mainImportRestrictions,
             {
-              group: ['@soundripple/renderer*'],
-              message: 'Main 进程严禁直接 import renderer 源码，运行时按产物路径加载。',
+              regex: String.raw`^(?:@/|(?:\.\./)+)(?:bootstrap|ipc|modules|agent)(?:/|$)`,
+              message: '基础模块不能反向依赖启动层、IPC 注册层、业务模块或 Agent。',
             },
           ],
         },

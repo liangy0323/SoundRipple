@@ -52,7 +52,7 @@ export const APP_DARK_BG = '#111';
 
 - `packages/shared/**`：跨进程通道常量、IPC 桥接类型、场景与通信协议类型。
 - `packages/preload/**`：Preload 暴露的桥接能力、监听器包装与 `MessagePort` 透传机制。
-- `apps/main/src/core/**` 与 `apps/main/src/agent/**`：窗口生命周期、持久化存储、FFmpeg 子进程背压与 `UtilityProcess` 懒启动逻辑。
+- `apps/main/src/bootstrap/**`、`apps/main/src/infrastructure/**` 与 `apps/main/src/agent/**`：应用与窗口生命周期、持久化存储、开发日志、FFmpeg 子进程背压与 `UtilityProcess` 懒启动逻辑。
 - `apps/renderer/src/engine/**`：确定性 `renderAt(t)` 渲染管线、WebGL Shader 资源管理、离线音频 Worker 协议。
 - `apps/renderer/src/stores/**`：Store 边界与节流同步策略。
 - `scripts/**` 与 `apps/renderer/build/**`：多阶段构建顺序、Electron 本地路径适配假设。

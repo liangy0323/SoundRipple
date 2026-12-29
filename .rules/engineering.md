@@ -7,6 +7,7 @@
 - **TypeScript**：固定 **`6.0.3`**（`strict: true`，全仓一致）
 - **依赖版本**：第三方依赖在 `pnpm-workspace.yaml` 的默认 `catalog` 统一声明。根包与子包的 `package.json` 使用 `catalog:`，工作区内部包使用 `workspace:*`。
 - **桌面开发**：`pnpm dev` 运行 `scripts/dev.mjs`，编译 `shared → preload → main`，等 Rsbuild 页面就绪后启动 Electron。
+- **开发日志**：只有根目录 `pnpm dev` 且 `apps/main/src/constants/modules/app.ts` 中的 `ENABLE_DEV_LOGS` 开启时，主进程才会按本地日期追加到 `.log/YYYY-MM-DD.jsonl`。通过 `sessionId` 查一次启动，通过 `traceId` 查一次 IPC 调用。业务事件统一使用 `@/infrastructure/logging` 的 `logDiagnostic`，只记录白名单字段，禁止写入密钥、原稿、路径和请求响应正文。
 - **编译与打包**：`pnpm package` 运行 `scripts/package.mjs`，按 `shared → preload → renderer → main` 编译，再由 `electron-builder` 为当前平台打包。`pnpm package --dir` 生成本地冒烟目录。
 
 ---

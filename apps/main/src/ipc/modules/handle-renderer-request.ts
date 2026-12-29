@@ -2,13 +2,14 @@ import { ipcMain } from 'electron';
 import type { BrowserWindow, IpcMainInvokeEvent } from 'electron';
 import type { IpcChannel } from '@soundripple/shared';
 
-import { getMainWindow } from '@/core/window-manager';
+import { traceRendererRequest } from '@/infrastructure/logging';
+import { getMainWindow } from '@/infrastructure/window';
 import { isTrustedRendererUrl } from '@/utils';
 
 /**
  * 仅将当前受信任顶层页面的请求关联到主窗口。
  */
-const trustedWindow = (event: IpcMainInvokeEvent) => {
+const getTrustedWindow = (event: IpcMainInvokeEvent): BrowserWindow => {
   const win = getMainWindow();
   const frame = event.senderFrame;
   if (
@@ -33,9 +34,7 @@ export const handleRendererRequest = <Args extends unknown[], Result>(
   channel: IpcChannel,
   handler: (win: BrowserWindow, ...args: Args) => Result
 ): void => {
-  ipcMain.handle(channel, (event, ...args: Args) => {
-    const win = trustedWindow(event);
-
-    return handler(win, ...args);
-  });
+  ipcMain.handle(channel, (event, ...args: Args) =>
+    traceRendererRequest(channel, () => handler(getTrustedWindow(event), ...args))
+  );
 };
