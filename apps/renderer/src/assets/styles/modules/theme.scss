@@ -1,0 +1,58 @@
+:root {
+  /* 两套主题共用排版和窗口尺寸，切换时保持内容位置不变。 */
+  --font-size-xs: 12px;
+  --font-size-sm: 12px;
+  --font-size-md: 13px;
+  --font-size-base: 14px;
+  --font-size-lg: 16px;
+  --font-size-display: 18px;
+  --font-size-xl: 20px;
+  --line-height-body: 1.55;
+  --line-height-compact: 1.4;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --layout-titlebar-height: 36px;
+  --layout-sidebar-width: 224px;
+  --layout-sidebar-collapsed-width: 64px;
+  --duration-fast: 140ms;
+  --duration-layout: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* 控件状态随当前主题的强调色变化，关闭键使用固定警示色。 */
+  --color-primary-soft: color-mix(in srgb, var(--color-primary) 13%, transparent);
+  --border-workspace: 1px solid var(--border-subtle);
+  --outline-focus: 2px solid var(--focus-ring-color);
+  --status-danger-solid: #c93228;
+  --color-danger-contrast: #fff;
+  /* 外壳承载标题栏和侧栏，工作区底色与主进程创建窗口时的底色保持一致。 */
+  --body-bg-color: var(--bg-shell);
+  --header-bg-color: var(--bg-shell);
+  --page-bg-color: var(--bg-workspace);
+  --bg-canvas: var(--bg-workspace);
+  --text-color: var(--text-primary);
+  --focus-ring-color: var(--color-primary);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg-shell: #f6f6fc;
+  --bg-workspace: #ffffff;
+  --bg-surface: #f6f6fc;
+  --bg-hover: #ebebf4;
+  --text-primary: #171721;
+  --text-secondary: #505069;
+  --border-subtle: #ededf3;
+  --color-primary: #0d8a7e;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg-shell: #242424;
+  --bg-workspace: #181818;
+  --bg-surface: #242424;
+  --bg-hover: #303030;
+  --text-primary: #f0f0f0;
+  --text-secondary: #a3a3a3;
+  --border-subtle: rgb(255 255 255 / 6.5%);
+  --color-primary: #2dd4bf;
+}

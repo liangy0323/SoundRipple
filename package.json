@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "soundripple",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SoundRipple desktop workspace",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:verbose": "node scripts/dev.mjs --verbose",
+    "typecheck": "pnpm --filter @soundripple/shared build && pnpm --filter @soundripple/preload typecheck && pnpm --filter @soundripple/renderer typecheck && pnpm --filter @soundripple/main typecheck",
+    "test": "pnpm --filter @soundripple/shared build && pnpm --filter @soundripple/shared test && pnpm --filter @soundripple/renderer test && pnpm --filter @soundripple/main test",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"**/*.{ts,tsx,vue,json,md,css,scss}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,vue,json,md,css,scss}\"",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,vue}": [
+      "eslint --fix"
+    ],
+    "*.{ts,vue,json,md,css,scss}": [
+      "prettier --write"
+    ]
+  },
+  "devDependencies": {
+    "@commitlint/cli": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@eslint/js": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-vue": "catalog:",
+    "globals": "catalog:",
+    "husky": "catalog:",
+    "lint-staged": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "typescript-eslint": "catalog:"
+  },
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=12.0.0"
+  }
+}

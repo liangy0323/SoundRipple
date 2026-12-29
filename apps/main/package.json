@@ -1,0 +1,23 @@
+{
+  "name": "@soundripple/main",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SoundRipple Electron Main Process",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc && tsc-alias",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test tests/unit/*.test.mjs"
+  },
+  "dependencies": {
+    "@soundripple/preload": "workspace:*",
+    "@soundripple/shared": "workspace:*",
+    "electron-store": "catalog:"
+  },
+  "devDependencies": {
+    "electron": "catalog:",
+    "tsc-alias": "catalog:",
+    "typescript": "catalog:"
+  },
+  "productName": "SoundRipple"
+}

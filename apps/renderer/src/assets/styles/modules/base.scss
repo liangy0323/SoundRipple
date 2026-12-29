@@ -1,0 +1,14 @@
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--body-bg-color);
+  color: var(--text-color);
+  font:
+    var(--font-size-base) / var(--line-height-body) system-ui,
+    sans-serif;
+}
