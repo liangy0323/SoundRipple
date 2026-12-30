@@ -34,6 +34,8 @@ import { useStudioStore } from '@/stores';
 const route = useRoute();
 const router = useRouter();
 const studio = useStudioStore();
+onBeforeRouteLeave(() => studio.flush());
+onBeforeRouteUpdate(() => studio.flush());
 const { dramas } = storeToRefs(studio);
 const drama = computed(() => dramas.value.find((item) => item.id === route.params.dramaId));
 const episode = computed(() => drama.value?.episodes.find((item) => item.id === route.params.episodeId));

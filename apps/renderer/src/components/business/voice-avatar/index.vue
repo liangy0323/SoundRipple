@@ -1,5 +1,5 @@
 <template>
-  <span class="voice-avatar" :class="{ 'voice-avatar--playing': props.wave }" aria-hidden="true">
+  <span ref="face" class="voice-avatar" :class="{ 'voice-avatar--playing': props.wave }" aria-hidden="true">
     <svg
       class="voice-avatar__wave"
       viewBox="-30 -30 60 60"
@@ -39,6 +39,7 @@
 </template>
 
 <script setup lang="ts">
+import { useObjectUrl } from '@/composables';
 import { idleVoiceWave, voiceWavePath } from '@/engine/voice-wave';
 import type { VoiceWaveSource } from '@/types';
 
@@ -60,7 +61,34 @@ const props = defineProps<Props>();
 
 const bars = useTemplateRef<SVGPathElement>('bars');
 const failed = ref(false);
-const src = computed(() => props.src?.trim());
+const face = useTemplateRef<HTMLElement>('face');
+const image = shallowRef<Blob>();
+const imageUrl = useObjectUrl(() => image.value);
+const src = computed(() => (props.src?.startsWith('ark:') ? imageUrl.value : props.src?.trim()));
+
+// 只为进入可见区域的官方头像请求图片。滚出可视区时保留已显示的头像。
+watchEffect((onCleanup) => {
+  const id = props.src;
+  const target = face.value;
+  image.value = undefined;
+  if (!target || !id?.startsWith('ark:')) return;
+  let active = true;
+  const observer = new IntersectionObserver((entries) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    observer.disconnect();
+    void window.electronAPI?.voices
+      .media(id, 'avatar')
+      .then((file) => {
+        if (active) image.value = new Blob([file.bytes], { type: file.type });
+      })
+      .catch(() => undefined);
+  });
+  observer.observe(target);
+  onCleanup(() => {
+    active = false;
+    observer.disconnect();
+  });
+});
 
 watch(src, () => {
   failed.value = false;

@@ -1,14 +1,77 @@
+import type { StudioTask, TaskControl, TaskStart, TaskSnapshot } from '@soundripple/shared';
 import { analyzeScript, studioSpeakers } from '@/utils';
 import type { Drama, DramaEpisode, EpisodeSession, EpisodeTask, ScriptLine } from '@/types';
 
 /**
- * 演示任务只在当前窗口运行，切换路由不重启计时。每集保留最近一条记录。
+ * 桌面任务由主进程管理。只有开发样例和独立预览使用窗口计时器。
  */
 export const useStudioTasksStore = defineStore('studio-tasks', () => {
   const tasks = shallowRef<EpisodeTask[]>([]);
   const steps = new Map<EpisodeTask, () => void>();
   const notice = shallowRef<EpisodeTask>();
   let timer: ReturnType<typeof setInterval> | undefined;
+
+  const api = typeof window === 'undefined' ? undefined : window.electronAPI?.tasks;
+  const error = ref(false);
+  let revision = -1;
+  let detach: (() => void) | undefined;
+  let complete: (task: StudioTask) => Promise<void>;
+
+  const apply = (state: TaskSnapshot): void => {
+    if (state.revision <= revision) return;
+    const live = revision >= 0;
+    revision = state.revision;
+    const previous = tasks.value;
+    const desktop = state.tasks.map((row) => {
+      const prior = previous.find((item) => item.id === row.id);
+      const finished = live && row.status === 'done' && prior && prior.status !== 'done';
+      const item = prior ? Object.assign(prior, row) : shallowReactive<EpisodeTask>({ ...row });
+      if (finished) {
+        void complete(row)
+          .then(() => {
+            if (tasks.value.includes(item)) notice.value = item;
+          })
+          .catch(() => {
+            error.value = true;
+          });
+      }
+      return item;
+    });
+    tasks.value = [...desktop, ...previous.filter((item) => !item.id)];
+    if (notice.value && !tasks.value.includes(notice.value)) notice.value = undefined;
+  };
+
+  // 先订阅再读取，完整快照可以直接跨过丢失的中间进度消息。
+  const connect = async (onComplete: (task: StudioTask) => Promise<void>): Promise<void> => {
+    if (!api) return;
+    complete = onComplete;
+    detach?.();
+    revision = -1;
+    detach = api.onChange(apply);
+    apply(await api.list());
+  };
+
+  const send = async (request: Promise<TaskSnapshot>): Promise<boolean> => {
+    try {
+      apply(await request);
+      return true;
+    } catch {
+      error.value = true;
+      return false;
+    }
+  };
+
+  const submit = async (input: TaskStart): Promise<boolean> => {
+    if (!api) return false;
+    return send(api.start(input));
+  };
+
+  const control = (task: EpisodeTask, action: TaskControl['action']): void => {
+    if (!api || !task.id || task.run === undefined || task.status === 'stopping') return;
+    void send(api.control({ id: task.id, run: task.run, action }));
+  };
+
+  onScopeDispose(() => detach?.());
 
   const activeFor = (dramaId: string, episodeId: string): EpisodeTask | undefined =>
     tasks.value.find((task) => task.dramaId === dramaId && task.episodeId === episodeId && task.status !== 'done');
@@ -17,9 +80,11 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
   const schedule = (): void => {
     const running = new Set<EpisodeTask['mode']>();
     for (const task of tasks.value) {
+      if (task.id) continue;
       if (task.status === 'running') running.add(task.mode);
     }
     for (const task of tasks.value) {
+      if (task.id) continue;
       if (task.status !== 'queued' || running.has(task.mode)) continue;
       task.status = 'running';
       running.add(task.mode);
@@ -29,13 +94,14 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
       timer = undefined;
     } else {
       timer ??= setInterval(() => {
-        const current = tasks.value.filter((task) => task.status === 'running');
+        const current = tasks.value.filter((task) => !task.id && task.status === 'running');
         for (const task of current) steps.get(task)?.();
       }, 200);
     }
   };
 
   const remove = (task: EpisodeTask): void => {
+    if (task.id) return control(task, 'cancel');
     steps.delete(task);
     if (notice.value === task) notice.value = undefined;
     tasks.value = tasks.value.filter((item) => item !== task);
@@ -43,6 +109,11 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
   };
 
   const togglePause = (task: EpisodeTask): void => {
+    if (task.id)
+      return control(
+        task,
+        task.status === 'paused' ? 'resume' : task.status === 'failed' || task.status === 'blocked' ? 'retry' : 'pause'
+      );
     if (!steps.has(task)) return;
     if (task.status === 'paused') {
       task.status = 'queued';
@@ -53,7 +124,8 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
 
   const clearCompleted = (): void => {
     notice.value = undefined;
-    tasks.value = tasks.value.filter((task) => task.status !== 'done');
+    tasks.value = tasks.value.filter((task) => task.id || task.status !== 'done');
+    if (api) void send(api.clearCompleted());
   };
 
   const start = (drama: Drama, episode: DramaEpisode, session: EpisodeSession): void => {
@@ -105,5 +177,5 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
 
   onScopeDispose(() => clearInterval(timer));
 
-  return { tasks, notice, activeFor, start, togglePause, remove, clearCompleted };
+  return { connect, submit, error, tasks, notice, activeFor, start, togglePause, remove, clearCompleted };
 });

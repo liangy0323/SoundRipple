@@ -24,7 +24,7 @@ it('主窗口展示工作台，正式构建不带最近编辑示例', async () =
   expect(html).toContain('class="app-sidebar__logo"');
   expect(html).toContain('>SoundRipple</span>');
   expect(html).toContain('class="app-shell__workspace"');
-  for (const label of ['快捷入口', '整本导入', '单集制作', '我的音色', '最近创作', '还没有作品', '工作室概况']) {
+  for (const label of ['快捷入口', '新建有声剧', '克隆音色', '试音间', '最近创作', '还没有作品', '工作室概况']) {
     expect(html).toContain(label);
   }
   expect(html).not.toContain('半间古屋');

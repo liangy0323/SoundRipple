@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:verbose": "node scripts/dev.mjs --verbose",
+    "build": "pnpm --filter @soundripple/shared build && pnpm --filter @soundripple/preload build && pnpm --filter @soundripple/main build && pnpm --filter @soundripple/renderer build",
+    "package:desktop": "pnpm build && pnpm --filter @soundripple/main exec electron-builder --publish never",
     "typecheck": "pnpm --filter @soundripple/shared build && pnpm --filter @soundripple/preload typecheck && pnpm --filter @soundripple/renderer typecheck && pnpm --filter @soundripple/main typecheck",
     "test": "pnpm --filter @soundripple/shared build && pnpm --filter @soundripple/shared test && pnpm --filter @soundripple/renderer test && pnpm --filter @soundripple/main test",
     "lint": "eslint .",

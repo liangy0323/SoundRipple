@@ -1,3 +1,4 @@
+import type { StorageProgress, TaskSnapshot } from '@soundripple/shared';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { IPC_CHANNELS } from '@soundripple/shared';
 import type { ActiveWindowCloseGuardReason, IpcBridge, WindowCloseGuardReason, WindowState } from '@soundripple/shared';
@@ -23,6 +24,53 @@ const syncCloseSubscription = (): void => {
  * 仅桥接约定好的操作，订阅回调不向页面传递原始事件或发送方。
  */
 const bridge: IpcBridge = {
+  voices: {
+    clone: (command) => ipcRenderer.invoke(IPC_CHANNELS.VOICES_CLONE, command),
+    microphone: (device) => ipcRenderer.invoke(IPC_CHANNELS.VOICES_MICROPHONE, device),
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.VOICES_LIST),
+    media: (id, kind) => ipcRenderer.invoke(IPC_CHANNELS.VOICES_MEDIA, id, kind),
+  },
+  settings: {
+    read: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_READ),
+    apply: (change) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_APPLY, change),
+    test: (input) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_TEST, input),
+    preflightSpeech: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_PREFLIGHT),
+    inspectLocal: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_INSPECT),
+    clearCache: (revision) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CLEAR_CACHE, revision),
+    checkUpdates: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_CHECK_UPDATES),
+    storageStatus: () => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_STORAGE_STATUS),
+    pickRoot: (choice) => ipcRenderer.invoke(IPC_CHANNELS.SETTINGS_PICK_ROOT, choice),
+    onStorageProgress: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, value: StorageProgress): void => listener(value);
+      ipcRenderer.on(IPC_CHANNELS.SETTINGS_STORAGE_PROGRESS, handler);
+      return () => ipcRenderer.off(IPC_CHANNELS.SETTINGS_STORAGE_PROGRESS, handler);
+    },
+  },
+  /**
+   * 仅转交任务快照，隔离原始 IPC 事件。
+   */
+  tasks: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.TASKS_LIST),
+    start: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_START, input),
+    control: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_CONTROL, input),
+    clearCompleted: () => ipcRenderer.invoke(IPC_CHANNELS.TASKS_CLEAR),
+    result: (target) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_RESULT, target),
+    onChange: (listener) => {
+      const handler = (_event: Electron.IpcRendererEvent, snapshot: TaskSnapshot): void => listener(snapshot);
+      ipcRenderer.on(IPC_CHANNELS.TASKS_CHANGED, handler);
+      return () => {
+        ipcRenderer.off(IPC_CHANNELS.TASKS_CHANGED, handler);
+      };
+    },
+  },
+  /**
+   * 本地创作资料。
+   */
+  workspace: {
+    load: (samples) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD, samples),
+    save: (command) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, command),
+  },
+
   /**
    * 应用运行时信息
    */

@@ -56,7 +56,7 @@ export const useChapterReview = (): ChapterReviewState => {
   /**
    * 新增或撤销标题标记，不改已有剧集。
    */
-  const handleMark = (start: number, add: boolean): void => {
+  const handleMark = async (start: number, add: boolean): Promise<void> => {
     const item = drama.value;
     const source = item?.manuscript;
     if (!item || !source || source.confirmed) return;
@@ -64,7 +64,7 @@ export const useChapterReview = (): ChapterReviewState => {
       ? [...source.headings, start].sort((a, b) => a - b)
       : source.headings.filter((offset) => offset !== start);
     const target = add ? start : headings[Math.max(0, position.value - 1)];
-    studio.updateDrama({ ...item, manuscript: { ...source, headings } });
+    if (!(await studio.updateDrama({ ...item, manuscript: { ...source, headings } }))) return;
     keyword.value = '';
     if (target !== undefined) handleSelect(target);
     picking.value = removing.value = false;
@@ -80,10 +80,10 @@ export const useChapterReview = (): ChapterReviewState => {
   /**
    * 只有最终确认才写入剧集。
    */
-  const handleConfirm = (): void => {
+  const handleConfirm = async (): Promise<void> => {
     const result = drama.value && confirmChapters(drama.value);
     if (!result) return;
-    studio.updateDrama(result);
+    if (!(await studio.updateDrama(result))) return;
     confirming.value = false;
     handleBack();
   };

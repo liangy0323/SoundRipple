@@ -5,6 +5,76 @@
  */
 export const IPC_CHANNELS = {
   /**
+   * 读取公开设置。
+   */
+  SETTINGS_READ: 'settings:read',
+  VOICES_CLONE: 'voices:clone',
+  VOICES_MICROPHONE: 'voices:microphone',
+  VOICES_LIST: 'voices:list',
+  VOICES_MEDIA: 'voices:media',
+  /**
+   * 保存设置。
+   */
+  SETTINGS_APPLY: 'settings:apply',
+  /**
+   * 检测模型目录。
+   */
+  SETTINGS_TEST: 'settings:test',
+  /**
+   * 检查本机配音凭据。
+   */
+  SETTINGS_PREFLIGHT: 'settings:preflight',
+  /**
+   * 检测存储。
+   */
+  SETTINGS_INSPECT: 'settings:inspect',
+  /**
+   * 清理已核对的试听缓存。
+   */
+  SETTINGS_CLEAR_CACHE: 'settings:clear-cache',
+  /**
+   * 检查应用版本。
+   */
+  SETTINGS_CHECK_UPDATES: 'settings:check-updates',
+  /**
+   * 在本机选择工作目录。
+   */
+  SETTINGS_STORAGE_STATUS: 'settings:storage-status',
+  SETTINGS_STORAGE_PROGRESS: 'settings:storage-progress',
+  SETTINGS_PICK_ROOT: 'settings:pick-root',
+  /**
+   * 查询任务。
+   */
+  TASKS_LIST: 'tasks:list',
+  /**
+   * 启动任务。
+   */
+  TASKS_START: 'tasks:start',
+  /**
+   * 控制任务。
+   */
+  TASKS_CONTROL: 'tasks:control',
+  /**
+   * 清理完成记录。
+   */
+  TASKS_CLEAR: 'tasks:clear-completed',
+  /**
+   * 读取本集分析结果。
+   */
+  TASKS_RESULT: 'tasks:result',
+  /**
+   * 推送队列变化。
+   */
+  TASKS_CHANGED: 'tasks:changed',
+  /**
+   * 打开创作工作区。
+   */
+  WORKSPACE_LOAD: 'workspace:load',
+  /**
+   * 提交本地变更。
+   */
+  WORKSPACE_SAVE: 'workspace:save',
+  /**
    * 获取应用运行时信息（名称、版本、Electron 版本与平台）
    */
   APP_GET_INFO: 'app:get-info',

@@ -1,0 +1,33 @@
+appId: com.soundripple.app
+productName: SoundRipple
+directories:
+  output: ../../release
+files:
+  - dist/**/*
+  - package.json
+asarUnpack:
+  - dist/native/**/*
+extraResources:
+  - from: ../../resources/brand
+    to: brand
+  - from: ../../packages/preload/dist
+    to: preload
+  - from: ../renderer/dist
+    to: renderer
+win:
+  icon: ../../resources/brand/soundripple.ico
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  include: build/installer.nsh
+  installerLanguages:
+    - zh_CN
+mac:
+  icon: ../../resources/brand/soundripple.png
+  category: public.app-category.music
+  extendInfo:
+    NSMicrophoneUsageDescription: 用于检测麦克风及录制经您授权的音色参考录音。
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  target: dmg

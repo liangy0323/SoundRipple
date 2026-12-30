@@ -1,3 +1,4 @@
+import type { CloneSummary } from '@soundripple/shared';
 import type { ComputedRef, Ref } from 'vue';
 import type { ControlOption } from './controls';
 
@@ -42,10 +43,14 @@ export interface Voice {
    * 仅导入的原声可在本地回放。
    */
   sample?: File;
+  /** 官方目录明确标记是否提供试听，演示音色不使用该字段。 */
+  hasSample?: boolean;
   /**
    * 会话内的演示条目，不具备云端身份或制作权限。
    */
   preview?: boolean;
+  /** 已持久化的克隆候选和验收状态。 */
+  clone?: CloneSummary;
 }
 
 /**
@@ -71,11 +76,11 @@ export interface VoiceLibraryState {
   /**
    * 含全部年龄的筛选项。
    */
-  ageOptions: readonly ControlOption[];
+  ageOptions: ComputedRef<readonly ControlOption[]>;
   /**
    * 含全部性别的筛选项。
    */
-  genderOptions: readonly ControlOption[];
+  genderOptions: ComputedRef<readonly ControlOption[]>;
   /**
    * 按来源分组的完整数据。
    */

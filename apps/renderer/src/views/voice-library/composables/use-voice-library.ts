@@ -1,5 +1,4 @@
-import { useVoiceFilters } from '@/composables';
-import { VOICE_AGES, VOICE_GENDERS } from '@/constants';
+import { getVoiceFilterOptions, useVoiceFilters } from '@/composables';
 import type { Voice, VoiceLibraryState } from '@/types';
 import type { Ref } from 'vue';
 
@@ -8,8 +7,6 @@ import type { Ref } from 'vue';
  */
 export const useVoiceLibrary = (voices: Ref<readonly Voice[]>): VoiceLibraryState => {
   const source = ref<Voice['source']>('system');
-  const ageOptions = [{ value: 'all', label: '年龄' }, ...VOICE_AGES];
-  const genderOptions = [{ value: 'all', label: '性别' }, ...VOICE_GENDERS];
   const groups = computed(() => ({
     system: voices.value.filter((item) => item.source === 'system'),
     clone: voices.value.filter((item) => item.source === 'clone'),
@@ -21,7 +18,10 @@ export const useVoiceLibrary = (voices: Ref<readonly Voice[]>): VoiceLibraryStat
         { value: 'clone', label: '音色克隆', count: groups.value.clone.length },
       ] as const
   );
-  const filters = useVoiceFilters(computed(() => groups.value[source.value]));
+  const active = computed(() => groups.value[source.value]);
+  const filters = useVoiceFilters(active);
+  const ageOptions = computed(() => getVoiceFilterOptions(active.value, 'age'));
+  const genderOptions = computed(() => getVoiceFilterOptions(active.value, 'gender'));
 
   const save = (voice: Voice): void => {
     voices.value = [voice, ...voices.value.filter((item) => item.id !== voice.id)];

@@ -14,7 +14,6 @@
       </main>
     </div>
     <task-center v-if="!$slots.sidebar && !isSettingsOpen" />
-    <appearance-settings v-if="!$slots.sidebar" v-model="isSettingsOpen" />
   </div>
 </template>
 
@@ -22,12 +21,11 @@
 import TaskCenter from '@/components/business/task-center/index.vue';
 import AppSidebar from './components/app-sidebar/index.vue';
 import AppTitlebar from './components/app-titlebar/index.vue';
-import AppearanceSettings from './components/appearance-settings/index.vue';
-import { useStudioStore } from '@/stores';
+import { useSettingsStore, useStudioStore } from '@/stores';
 
 const route = useRoute();
 const { recentEpisodes } = storeToRefs(useStudioStore());
-const isSettingsOpen = ref(false);
+const { isSettingsOpen } = storeToRefs(useSettingsStore());
 const isCollapsed = ref(false);
 
 // 子路由切换时保留工坊，独立页面按路径重建，避免串用上一部作品的状态。

@@ -99,6 +99,10 @@ interface Emits {
    */
   title: [name: string];
   /**
+   * 单集保留导入时的文件副本。
+   */
+  original: [file: File];
+  /**
    * 整本导入保留源文件和可校对的章节位置。
    */
   book: [value: BookManuscript];
@@ -148,7 +152,8 @@ const handleFiles = async (files?: FileList | null): Promise<void> => {
       file.value = undefined;
       return;
     }
-    if (!props.single) {
+    if (props.single) emits('original', next);
+    else {
       emits('book', { file: next, text: content, headings: detectHeadings(content, outline), confirmed: false });
     }
     script.value = content;

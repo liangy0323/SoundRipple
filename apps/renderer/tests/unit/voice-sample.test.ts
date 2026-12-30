@@ -3,12 +3,17 @@ import { inspectVoiceSample } from '@/utils';
 
 const wav = new File(['RIFF0000WAVE'], '旁白.wav');
 
-const mockDecoder = (duration: number): void => {
+const mockDecoder = (duration: number, level = 0.1): void => {
   rs.stubGlobal(
     'OfflineAudioContext',
     class {
       async decodeAudioData() {
-        return { duration };
+        return {
+          duration,
+          numberOfChannels: 1,
+          sampleRate: 24000,
+          getChannelData: () => new Float32Array(24000).fill(level),
+        };
       }
     }
   );
@@ -27,6 +32,11 @@ it('参考录音允许 2 秒和 30 秒，拒绝越界或无效时长', async () 
     mockDecoder(seconds);
     await expect(inspectVoiceSample(wav)).rejects.toThrow('2–30 秒');
   }
+});
+
+it('拒绝可解码但没有输入信号的样本', async () => {
+  mockDecoder(10, 0);
+  await expect(inspectVoiceSample(wav)).rejects.toThrow('有效声音');
 });
 
 it('MP3 支持直接以音频帧开头或带 ID3 标签', async () => {

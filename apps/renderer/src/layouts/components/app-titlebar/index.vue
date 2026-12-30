@@ -1,41 +1,43 @@
 <template>
   <header class="app-titlebar">
     <div class="app-titlebar__navigation" role="group" aria-label="应用导航">
-      <button
-        class="app-titlebar__button"
-        type="button"
-        :title="sidebarLabel"
-        :aria-label="sidebarLabel"
-        :aria-expanded="!props.isCollapsed"
-        aria-controls="app-sidebar"
-        @click="handleToggleSidebar"
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="3" width="18" height="18" rx="2" />
-          <path d="M9 3v18" />
-          <path :d="props.isCollapsed ? 'm14 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
-        </svg>
-      </button>
-      <button
-        class="app-titlebar__button"
-        type="button"
-        title="后退"
-        aria-label="后退"
-        :disabled="!canNavigateBack"
-        @click="router.back()"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
-      </button>
-      <button
-        class="app-titlebar__button"
-        type="button"
-        title="前进"
-        aria-label="前进"
-        :disabled="!canNavigateForward"
-        @click="router.forward()"
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
-      </button>
+      <slot name="navigation">
+        <button
+          class="app-titlebar__button"
+          type="button"
+          :title="sidebarLabel"
+          :aria-label="sidebarLabel"
+          :aria-expanded="!props.isCollapsed"
+          aria-controls="app-sidebar"
+          @click="handleToggleSidebar"
+        >
+          <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M9 3v18" />
+            <path :d="props.isCollapsed ? 'm14 9 3 3-3 3' : 'm16 9-3 3 3 3'" />
+          </svg>
+        </button>
+        <button
+          class="app-titlebar__button"
+          type="button"
+          title="后退"
+          aria-label="后退"
+          :disabled="!canNavigateBack"
+          @click="router.back()"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+        </button>
+        <button
+          class="app-titlebar__button"
+          type="button"
+          title="前进"
+          aria-label="前进"
+          :disabled="!canNavigateForward"
+          @click="router.forward()"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+        </button>
+      </slot>
     </div>
 
     <window-controls />

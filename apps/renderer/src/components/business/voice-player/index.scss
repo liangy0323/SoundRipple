@@ -1,31 +1,102 @@
 .voice-player {
-  flex: none;
+  container-type: inline-size;
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 12px var(--page-inset);
   background: var(--bg-panel);
   border-top: 1px solid var(--border-subtle);
+
   &__avatar {
     flex: none;
-    width: 46px;
+    width: 44px;
   }
-  strong {
-    max-width: 24%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+
+  &__info {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    flex: 0 1 clamp(110px, 16cqw, 200px);
+    margin-right: 8px;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    strong,
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    strong {
+      color: var(--text-primary);
+      font-size: var(--font-size-md);
+    }
   }
-  > span:not(.voice-player__avatar) {
+
+  &:not(:has(audio)) &__info {
+    flex-basis: auto;
+  }
+
+  &__toggle {
+    width: var(--height);
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  &__time {
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
+    font-variant-numeric: tabular-nums;
   }
-  audio,
+
+  &__seek,
+  &__volume input {
+    width: 0;
+    &::-webkit-slider-thumb {
+      width: 10px;
+      height: 10px;
+      margin-top: -3px;
+      background: var(--color-primary);
+      box-shadow: none;
+    }
+    &:not(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+      transform: scale(0);
+    }
+  }
+
+  &__volume {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 6px;
+    input {
+      flex: none;
+      width: 76px;
+    }
+  }
+
+  &__close {
+    margin-left: auto;
+  }
+
+  @container (width < 670px) {
+    &__volume input {
+      display: none;
+    }
+    &__volume,
+    &__info {
+      margin: 0;
+    }
+    &__avatar {
+      width: 36px;
+    }
+    &__toggle {
+      --height: var(--control-sm);
+    }
+  }
+
   &__progress {
     flex: 1;
-    height: 36px;
-  }
-  &__progress {
     height: 3px;
     background: var(--bg-hover);
     &::before {
@@ -42,8 +113,5 @@
 @keyframes preview {
   from {
     transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
   }
 }

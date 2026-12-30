@@ -7,9 +7,10 @@
         v-model="value"
         class="base-input__control"
         v-bind="$attrs"
+        :type="props.showPassword && revealed ? 'text' : props.type"
         :disabled="props.disabled"
         :readonly="props.readonly"
-        :aria-invalid="!!props.error || undefined"
+        :aria-invalid="props.invalid || !!props.error || undefined"
         :aria-errormessage="props.error ? errorId : undefined"
       />
       <base-button
@@ -20,6 +21,15 @@
         aria-label="清空输入"
         class="base-input__clear"
         @click="handleClear"
+      />
+      <base-button
+        v-if="props.showPassword && props.type === 'password'"
+        variant="icon"
+        size="sm"
+        :disabled="props.disabled"
+        :icon="revealed ? 'EyeOff' : 'Eye'"
+        :aria-label="revealed ? '隐藏密钥' : '显示密钥'"
+        @click="revealed = !revealed"
       />
       <slot name="suffix" />
     </div>
@@ -39,6 +49,14 @@ const value = defineModel<string>({ required: true });
  */
 interface Props {
   /**
+   * 原生输入类型。
+   */
+  type?: string;
+  /**
+   * 仅允许查看本次新输入的密码。
+   */
+  showPassword?: boolean;
+  /**
    * 输入框左侧的装饰图标。
    */
   icon?: keyof typeof icons;
@@ -51,6 +69,10 @@ interface Props {
    */
   error?: string;
   /**
+   * 由外部提供错误提示时标记校验状态。
+   */
+  invalid?: boolean;
+  /**
    * 禁止编辑和聚焦。
    */
   disabled?: boolean;
@@ -62,6 +84,7 @@ interface Props {
 
 const props = defineProps<Props>();
 
+const revealed = ref(false);
 const errorId = useId();
 const inputRef = useTemplateRef<HTMLInputElement>('inputRef');
 

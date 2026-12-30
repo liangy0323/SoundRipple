@@ -36,7 +36,7 @@
         <span>{{ pending ? pending + ' 项未完成' : '全部完成' }}</span>
         <base-button variant="icon" size="sm" icon="X" aria-label="关闭任务列表" @click="panel?.hidePopover()" />
       </header>
-      <base-scrollbar class="task-center__list" aria-label="本次会话的任务">
+      <base-scrollbar class="task-center__list" aria-label="后台任务列表">
         <article
           v-for="{ task, title, action } in rows"
           :key="task.dramaId + '/' + task.episodeId"
@@ -63,11 +63,18 @@
                 variant="ghost"
                 size="sm"
                 :icon="task.status === 'paused' ? 'Play' : 'Pause'"
+                :disabled="task.status === 'stopping'"
                 @click="jobs.togglePause(task)"
               >
-                {{ task.status === 'paused' ? '继续' : '暂停' }}
+                {{
+                  task.status === 'failed' || task.status === 'blocked'
+                    ? '重试'
+                    : task.status === 'paused'
+                      ? '继续'
+                      : '暂停'
+                }}
               </base-button>
-              <base-button v-if="task.status !== 'running'" variant="ghost" size="sm" @click="jobs.remove(task)"
+              <base-button v-if="task.status !== 'stopping'" variant="ghost" size="sm" @click="jobs.remove(task)"
                 >取消</base-button
               >
             </template>
@@ -105,8 +112,16 @@ interface Props {
 const props = defineProps<Props>();
 const route = useRoute();
 const router = useRouter();
-const labels = { queued: '排队中', running: '进行中', paused: '已暂停', done: '已完成' };
-const order = { running: 0, queued: 1, paused: 2, done: 3 };
+const labels = {
+  stopping: '停止中',
+  failed: '失败',
+  blocked: '需处理',
+  queued: '排队中',
+  running: '进行中',
+  paused: '已暂停',
+  done: '已完成',
+};
+const order = { stopping: 0, failed: 1, blocked: 1, running: 0, queued: 1, paused: 2, done: 3 };
 const studio = useStudioStore();
 const jobs = useStudioTasksStore();
 const panelId = useId();

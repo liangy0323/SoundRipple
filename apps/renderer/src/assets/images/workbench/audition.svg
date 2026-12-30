@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" fill="none">
+  <defs>
+    <linearGradient id="sound" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="428" y2="0">
+      <stop stop-color="#05849c" stop-opacity=".42"/>
+      <stop offset=".21" stop-color="#04788e"/>
+      <stop offset=".42" stop-color="#08beac"/>
+      <stop offset=".52" stop-color="#46dccc"/>
+      <stop offset=".64" stop-color="#0ba7ce"/>
+      <stop offset=".82" stop-color="#367de0"/>
+      <stop offset="1" stop-color="#429af9" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#sound)" transform="translate(0 22) scale(1 .9)" stroke-width="1.9">
+    <path opacity="0.35" d="M0 116C72 192 201 125 224 180S361 183 434 244"/>
+    <path opacity="0.44" d="M0 118C71 196 201 133 224 180S362 177 434 241"/>
+    <path opacity="0.51" d="M0 120C71 201 201 140 224 180S362 171 434 237"/>
+    <path opacity="0.57" d="M0 122C70 205 202 148 224 180S363 166 434 234"/>
+    <path opacity="0.63" d="M0 124C69 210 202 156 224 180S364 160 434 230"/>
+    <path opacity="0.68" d="M0 126C68 214 202 164 224 180S364 154 434 227"/>
+    <path opacity="0.72" d="M0 128C68 219 202 171 224 180S365 148 434 223"/>
+    <path opacity="0.77" d="M0 130C67 223 202 179 224 180S366 142 434 220"/>
+    <path opacity="0.81" d="M0 132C66 228 203 187 224 180S367 136 434 216"/>
+    <path opacity="0.84" d="M0 134C65 232 203 195 224 180S367 131 434 213"/>
+    <path opacity="0.88" d="M0 136C65 237 203 202 224 180S368 125 434 209"/>
+    <path opacity="0.90" d="M0 138C64 241 203 210 224 180S369 119 434 206"/>
+    <path opacity="0.93" d="M0 140C63 246 203 218 224 180S369 113 434 202"/>
+    <path opacity="0.95" d="M0 142C62 250 204 225 224 180S370 107 434 199"/>
+    <path opacity="0.97" d="M0 144C62 255 204 233 224 180S371 101 434 195"/>
+    <path opacity="0.98" d="M0 146C61 259 204 241 224 180S371 96 434 192"/>
+    <path opacity="0.99" d="M0 148C60 264 204 249 224 180S372 90 434 188"/>
+    <path opacity="1.00" d="M0 150C59 268 204 256 224 180S373 84 434 185"/>
+    <path opacity="1.00" d="M0 152C59 273 205 264 224 180S374 78 434 181"/>
+    <path opacity="1.00" d="M0 154C58 277 205 272 224 180S374 72 434 178"/>
+    <path opacity="0.99" d="M0 156C57 281 205 279 224 180S375 66 434 174"/>
+    <path opacity="0.98" d="M0 158C56 286 205 287 224 180S376 60 434 171"/>
+    <path opacity="0.97" d="M0 160C56 290 205 295 224 180S376 55 434 167"/>
+    <path opacity="0.95" d="M0 162C55 295 205 303 224 180S377 49 434 164"/>
+    <path opacity="0.93" d="M0 164C54 299 206 310 224 180S378 43 434 160"/>
+    <path opacity="0.90" d="M0 166C53 304 206 318 224 180S378 37 434 157"/>
+    <path opacity="0.88" d="M0 168C53 308 206 326 224 180S379 31 434 153"/>
+    <path opacity="0.84" d="M0 170C52 313 206 334 224 180S380 26 434 150"/>
+    <path opacity="0.81" d="M0 172C51 317 206 341 224 180S380 20 434 146"/>
+    <path opacity="0.77" d="M0 174C50 322 207 349 224 180S381 14 434 143"/>
+    <path opacity="0.72" d="M0 176C50 326 207 357 224 180S382 8 434 139"/>
+    <path opacity="0.68" d="M0 178C49 331 207 364 224 180S383 2 434 136"/>
+    <path opacity="0.63" d="M0 180C48 335 207 372 224 180S383 -4 434 132"/>
+    <path opacity="0.57" d="M0 182C47 340 207 380 224 180S384 -9 434 129"/>
+    <path opacity="0.51" d="M0 184C47 344 208 388 224 180S385 -15 434 125"/>
+    <path opacity="0.44" d="M0 186C46 349 208 395 224 180S385 -21 434 122"/>
+    <path opacity="0.35" d="M0 188C45 353 208 403 224 180S386 -27 434 118"/>
+  </g>
+</svg>

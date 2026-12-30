@@ -133,13 +133,14 @@
         <div class="page-drama-workspace__form">
           <label for="character-name">角色名称</label>
           <base-input id="character-name" v-model="name" autofocus clearable placeholder="输入角色名称" />
+          <small v-if="duplicate">请使用与旁白及其他角色不同的称呼。</small>
           <span>角色类型</span>
           <base-segmented v-model="characterRole" :options="characterRoles" aria-label="角色类型" />
           <label for="character-voice">配音员</label>
           <character-voice-picker v-model="voiceId" />
           <label for="character-description">角色简介（选填）</label>
           <base-textarea id="character-description" v-model="description" placeholder="角色的身份、性格、说话习惯等" />
-          <small>仅在本次会话中保留。</small>
+          <small v-if="!studio.isLocal(drama.id)">示例作品仅在本次会话中保留。</small>
         </div>
         <template #footer>
           <base-button @click="showCharacter = false">取消</base-button>
@@ -190,7 +191,14 @@ const description = ref('');
 
 const drama = computed(() => dramas.value.find((item) => item.id === route.params.dramaId));
 const hasContent = computed(() => !!drama.value?.episodes.length || !!drama.value?.manuscript);
-const canSaveCharacter = computed(() => !!name.value.trim() && availableVoices.value.has(voiceId.value));
+const duplicate = computed(
+  () =>
+    name.value.trim() === '旁白' ||
+    drama.value?.characters.some((row) => row.id !== characterId.value && row.name === name.value.trim())
+);
+const canSaveCharacter = computed(
+  () => !duplicate.value && !!name.value.trim() && availableVoices.value.has(voiceId.value)
+);
 const sortedCharacters = computed(() => {
   const characters = drama.value?.characters ?? [];
   return [...characters].sort((a, b) => Number(b.role === 'lead') - Number(a.role === 'lead'));
@@ -210,8 +218,8 @@ const handleOpenEpisode = (episodeId: string): void => {
   });
 };
 
-const handleEntry = (entry: CreationMode | 'voices'): void => {
-  if (entry !== 'voices' && drama.value) openWork(entry, drama.value);
+const handleEntry = (entry: Exclude<CreationMode, 'new'>): void => {
+  if (drama.value) openWork(entry, drama.value);
 };
 
 const handleCharacter = (item?: DramaCharacter): void => {
@@ -223,7 +231,7 @@ const handleCharacter = (item?: DramaCharacter): void => {
   showCharacter.value = true;
 };
 
-const handleSaveCharacter = (): void => {
+const handleSaveCharacter = async (): Promise<void> => {
   const item = drama.value;
   if (!item || !canSaveCharacter.value) return;
   const role: DramaCharacter = {
@@ -235,7 +243,7 @@ const handleSaveCharacter = (): void => {
   };
   const roles = item.characters;
   const characters = characterId.value ? roles.map((item) => (item.id === role.id ? role : item)) : [...roles, role];
-  updateDrama({ ...item, characters, edited: '刚刚编辑' });
+  if (!(await updateDrama({ ...item, characters, edited: '刚刚编辑' }))) return;
   showCharacter.value = false;
 };
 </script>

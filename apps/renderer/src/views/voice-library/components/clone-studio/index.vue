@@ -3,41 +3,74 @@
     <header class="clone-studio__header">
       <base-button variant="icon" icon="ChevronLeft" aria-label="返回音色库" @click="emits('close')" />
       <h2>{{ editing ? '编辑音色' : '克隆音色' }}</h2>
-      <small><base-icon icon="Info" :size="14" />交互演示 · 不使用麦克风，不上传文件，不产生费用</small>
     </header>
     <div class="clone-studio__body">
       <ol v-if="!editing" class="clone-studio__steps">
         <li
           v-for="(label, index) in steps"
           :key="label"
-          :aria-current="step === index ? 'step' : undefined"
-          :class="{ done: step > index }"
+          :aria-current="activeStep === index ? 'step' : undefined"
+          :class="{ done: activeStep > index }"
         >
           <b
-            ><base-icon v-if="step > index" icon="Check" :size="15" /><template v-else>{{ index + 1 }}</template></b
+            ><base-icon v-if="activeStep > index" icon="Check" :size="15" /><template v-else>{{
+              index + 1
+            }}</template></b
           >{{ label }}
         </li>
       </ol>
       <voice-capture v-if="step === 0" @next="acceptSample" />
-      <template v-else>
-        <div v-if="!editing" class="clone-studio__sample">
-          <base-icon icon="AudioLines" :size="20" />
-          <strong>{{ sample?.name || '麦克风录制 · 演示' }}</strong>
-          <small>{{ duration.toFixed(2) }} 秒</small>
-          <audio
-            ref="audio"
-            v-if="url"
-            :src="url"
-            controls
-            aria-label="原声回放"
-            @play="playing = true"
-            @pause="playing = false"
-          />
-          <base-button v-else size="sm" :icon="playing ? 'Square' : 'Play'" @click="toggleDemo">{{
-            playing ? '停止演示' : '原声回放（无声）'
-          }}</base-button>
+      <section v-else-if="waiting" class="clone-studio__progress">
+        <base-spark-loading :size="56" label="" />
+        <div role="status" aria-live="polite">
+          <strong>{{ progressTitle }}</strong>
+          <small>注册完成后会自动进入试听，生成试听前会征求你的确认。</small>
         </div>
-        <template v-if="step === 1">
+        <base-button v-if="record" variant="ghost" @click="emits('library')"> 返回音色库，后台继续 </base-button>
+      </section>
+      <template v-else>
+        <voice-player
+          v-if="original && !editing"
+          ref="player"
+          inline
+          class="clone-studio__sample"
+          :voice="original"
+          @play="trial?.pause()"
+        />
+        <span v-if="error" role="alert" class="base-field-error">{{ error }}</span>
+        <section
+          v-if="
+            record &&
+            (record.busy ||
+              !record.sameAccount ||
+              !['ready', 'trial', 'download', 'generating', 'saved'].includes(record.stage))
+          "
+          class="clone-studio__consent"
+        >
+          <strong>{{ record.name }}</strong>
+          <template v-if="issue">
+            <span role="alert">暂时无法确认注册进度</span>
+            <small>{{ issue }} 重试只查询状态，无需重新上传。</small>
+          </template>
+          <small v-else role="status">{{ status }}</small>
+          <footer>
+            <base-button
+              v-if="(record.sameAccount && !issue && record.stage !== 'registering') || record.stage === 'removed'"
+              :disabled="registering || record.busy"
+              @click="discard = true"
+              >放弃并重采</base-button
+            >
+            <base-button
+              v-if="record.stage !== 'removed' && (!record.sameAccount || issue || record.busy)"
+              variant="primary"
+              :loading="action === 'check' || action === 'list'"
+              :disabled="registering"
+              @click="check"
+              >{{ issue ? '重试查询' : '核对注册状态' }}</base-button
+            >
+          </footer>
+        </section>
+        <template v-else-if="step === 1">
           <div class="clone-studio__profile" :inert="registering">
             <button class="clone-studio__avatar" type="button" aria-label="更换头像" @click="picker?.click()">
               <voice-avatar :src="avatar" />
@@ -78,22 +111,16 @@
                 >我确认是本人声音或已获得配音授权，同意方舟长期保存录音，直至主动删除。</base-checkbox
               >
             </div>
-            <span v-if="failed" role="alert" class="base-field-error"
-              >注册失败示例，请检查录音或重新采集。未创建云端文件。</span
-            >
           </template>
           <footer>
-            <base-select
-              v-if="!editing"
-              v-model="result"
-              :disabled="registering"
-              aria-label="模拟注册结果"
-              :options="results"
-            />
             <base-button :disabled="registering" @click="editing ? emits('close') : restart()">{{
               editing ? '取消' : '重新采集'
             }}</base-button>
-            <base-button v-if="editing" variant="primary" :disabled="!name.trim() || loadingAvatar" @click="save"
+            <base-button
+              v-if="editing"
+              variant="primary"
+              :disabled="!name.trim() || loadingAvatar || registering"
+              @click="saveProfile"
               >保存修改</base-button
             >
             <base-button
@@ -102,21 +129,31 @@
               :loading="registering"
               :disabled="!authorized || !name.trim() || loadingAvatar"
               @click="register"
-              >{{ registering ? '模拟注册中…' : '注册音色' }}</base-button
+              >{{ registering ? '正在注册…' : '注册音色' }}</base-button
             >
           </footer>
         </template>
         <voice-trial
-          v-else
-          :name="name.trim()"
-          :avatar="avatar"
-          :playing-original="playing"
-          @restart="restart"
-          @save="save"
-          @play="stopOriginal"
+          v-else-if="record"
+          ref="trial"
+          :record="record"
+          :action="action"
+          @play="player?.pause()"
+          @restart="discard = true"
+          @generate="generate"
+          @save="accept"
+          @download="execute({ action: 'download', id: record.id })"
+          @reconcile="execute({ action: 'reconcile', id: record.id })"
         />
       </template>
     </div>
+    <base-dialog v-model="discard" title="放弃当前音色？">
+      确认后将清除这次采集、试听和已注册的方舟音色文件。重新采集需要再次授权。
+      <template #footer>
+        <base-button @click="discard = false">取消</base-button>
+        <base-button variant="danger" :disabled="registering" @click="remove">确认放弃</base-button>
+      </template>
+    </base-dialog>
   </section>
 </template>
 
@@ -124,12 +161,15 @@
 import VoiceCapture from '../voice-capture/index.vue';
 import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 import VoiceTrial from '../voice-trial/index.vue';
-import { useObjectUrl } from '@/composables';
+import VoicePlayer from '@/components/business/voice-player/index.vue';
+import { isRegistering } from '@/composables';
+import { useStudioStore } from '@/stores';
+import type { CloneCommand, CloneProfile, CloneSummary } from '@soundripple/shared';
 import { VOICE_AGES, VOICE_GENDERS } from '@/constants';
 import type { Voice } from '@/types';
 
 /**
- * 演示条目只编辑资料，不能通过编辑跳过新建流程。
+ * 新建、恢复候选和修改资料共用工作区。
  */
 interface Props {
   /**
@@ -141,32 +181,47 @@ interface Props {
 const props = defineProps<Props>();
 
 /**
- * 会话内操作。
+ * 工作区导航。
  */
 interface Emits {
   /**
    * 退出工作区。
    */
   close: [];
-  /**
-   * 仅更新演示列表。
-   */
-  save: [voice: Voice];
+  /** 注册期间返回音色库。 */
+  library: [];
+  /** 音色已入库，返回克隆列表。 */
+  saved: [name: string];
 }
 
 const emits = defineEmits<Emits>();
-const steps = ['采集声音', '创建音色', '试听验收'];
-const results = [
-  { value: 'active', label: '演示 · 注册就绪' },
-  { value: 'failed', label: '演示 · 注册失败' },
-];
+const steps = ['采集声音', '创建音色', '试听与保存'];
+
 const ageOptions = [{ value: '', label: '年龄（选填）' }, ...VOICE_AGES];
 const genderOptions = [{ value: '', label: '性别（选填）' }, ...VOICE_GENDERS];
-const editing = !!props.voice;
-const step = ref(editing ? 1 : 0);
+const studio = useStudioStore();
+const record = shallowRef<CloneSummary | undefined>(props.voice?.clone);
+const editing = computed(() => record.value?.stage === 'saved');
+const step = ref(editing.value ? 1 : record.value ? 2 : 0);
 const sample = shallowRef<File>();
-const duration = ref(0);
-const url = useObjectUrl(() => sample.value);
+const error = ref('');
+const discard = ref(false);
+const player = useTemplateRef<InstanceType<typeof VoicePlayer>>('player');
+const trial = useTemplateRef<InstanceType<typeof VoiceTrial>>('trial');
+const original = computed<Voice | undefined>(() =>
+  sample.value
+    ? {
+        id: 'original',
+        name: '原声回放',
+        source: 'clone',
+        age: '',
+        gender: '',
+        style: '',
+        sample: sample.value,
+        avatar: avatar.value,
+      }
+    : undefined
+);
 const picker = useTemplateRef<HTMLInputElement>('picker');
 const name = ref(props.voice?.name ?? '');
 const age = ref(props.voice?.age ?? '');
@@ -176,44 +231,54 @@ const avatar = ref(props.voice?.avatar);
 const avatarError = ref('');
 const loadingAvatar = ref(false);
 const authorized = ref(false);
-const result = ref('active');
-const registering = ref(false);
-const failed = ref(false);
-const playing = ref(false);
-let timer: number | undefined;
-let playback: number | undefined;
+const action = ref<CloneCommand['action']>();
+const registering = computed(() => !!action.value);
+const issue = computed(() => record.value && studio.registrationIssues.get(record.value.id));
+const waiting = computed(
+  () =>
+    action.value === 'register' ||
+    (record.value && isRegistering(record.value) && (!issue.value || action.value === 'check'))
+);
+const activeStep = computed(() => (waiting.value || issue.value || record.value?.stage === 'failed' ? 1 : step.value));
+const progressTitle = computed(() => {
+  const item = record.value;
+  if (!item || item.busy) return '正在提交录音…';
+  if (item.stage === 'registering') return '正在确认注册结果…';
+  return '正在注册「' + item.name + '」';
+});
+let disposed = false;
 
-const pauseDemo = (): void => {
-  window.clearTimeout(playback);
-  playing.value = false;
-};
+const status = computed(() => {
+  const item = record.value;
+  if (!item) return '';
+  if (item.busy) return '正在处理，请稍后刷新。';
+  if (!item.sameAccount) return '语音服务凭据已更换，请使用原方舟项目核对后继续。';
+  switch (item.stage) {
+    case 'failed':
+      return '注册失败，请检查参考录音或重新采集。';
+    case 'deleting':
+      return '云端待清理，请重试删除。';
+    case 'removed':
+      return '云端已删除，等待清理本地记录。';
+    default:
+      return '';
+  }
+});
 
-const audio = useTemplateRef<HTMLAudioElement>('audio');
-
-const stopOriginal = (): void => {
-  audio.value?.pause();
-  pauseDemo();
-};
-
-const toggleDemo = (): void => {
-  if (playing.value) return pauseDemo();
-  playing.value = true;
-  playback = window.setTimeout(pauseDemo, duration.value * 1000);
-};
-
-const acceptSample = (file: File | undefined, seconds: number): void => {
+const acceptSample = (file?: File): void => {
+  if (!file) return;
   sample.value = file;
-  duration.value = seconds;
-  if (!name.value && file) name.value = file.name.replace(/\.[^.]+$/, '').slice(0, 30);
+  if (!name.value) name.value = file.name.replace(/\.[^.]+$/, '').slice(0, 30);
   step.value = 1;
 };
 
 const restart = (): void => {
-  stopOriginal();
+  player.value?.pause();
+  trial.value?.pause();
   sample.value = undefined;
   authorized.value = false;
-  failed.value = false;
-  result.value = 'active';
+  record.value = undefined;
+  error.value = '';
   step.value = 0;
 };
 
@@ -240,40 +305,99 @@ const selectAvatar = async (): Promise<void> => {
   }
 };
 
-watch(result, () => {
-  failed.value = false;
+const details = (): CloneProfile => ({
+  name: name.value.trim(),
+  age: age.value,
+  gender: gender.value,
+  style: style.value.trim(),
+  avatar: avatar.value,
 });
 
-const register = (): void => {
-  stopOriginal();
-  registering.value = true;
-  failed.value = false;
-  timer = window.setTimeout(() => {
-    registering.value = false;
-    failed.value = result.value === 'failed';
-    if (!failed.value) step.value = 2;
-  }, 900);
+const execute = async (command: CloneCommand): Promise<void> => {
+  if (registering.value) return;
+  action.value = command.action;
+  error.value = '';
+  player.value?.pause();
+  trial.value?.pause();
+  const result = await studio.cloneAction(command);
+  action.value = undefined;
+  if (disposed) return;
+  const item = result.items.find((v) => v.id === (result.id ?? record.value?.id));
+  if (item) {
+    record.value = item;
+    step.value = item.stage === 'saved' ? 1 : 2;
+  }
+  error.value = item && isRegistering(item) ? '' : (result.error ?? '');
+  if (!error.value && ['edit', 'accept', 'remove'].includes(command.action)) {
+    if (command.action === 'accept' && item) emits('saved', item.name);
+    else if (command.action === 'remove' && !props.voice) restart();
+    else emits('close');
+  }
 };
 
-const save = (): void => {
-  if (!name.value.trim() || (!editing && (step.value !== 2 || !authorized.value))) return;
-  emits('save', {
-    id: props.voice?.id ?? crypto.randomUUID(),
-    source: 'clone',
-    preview: true,
-    name: name.value.trim(),
-    age: age.value,
-    gender: gender.value,
-    avatar: avatar.value,
-    style: style.value.trim() || '未填写风格描述',
-    sample: props.voice?.sample ?? sample.value,
-  });
-  emits('close');
+const register = async (): Promise<void> => {
+  const file = sample.value;
+  if (!file || !authorized.value || !name.value.trim() || registering.value) return;
+  try {
+    const bytes = await file.arrayBuffer();
+    if (sample.value !== file || !authorized.value || disposed) return;
+    await execute({
+      action: 'register',
+      profile: details(),
+      consent: true,
+      sample: { bytes, type: /\.mp3$/i.test(file.name) ? 'audio/mpeg' : 'audio/wav' },
+    });
+  } catch {
+    error.value = '无法读取录音，请重新采集。';
+  }
 };
+
+const check = (): void => {
+  if (record.value) void execute(record.value.busy ? { action: 'list' } : { action: 'check', id: record.value.id });
+};
+
+const generate = (line: string): void => {
+  if (record.value) void execute({ action: 'generate', id: record.value.id, line, confirmed: true });
+};
+
+const accept = (line: string): void => {
+  if (record.value) void execute({ action: 'accept', id: record.value.id, line, confirmed: true });
+};
+
+const saveProfile = (): void => {
+  if (record.value) void execute({ action: 'edit', id: record.value.id, profile: details() });
+};
+
+const remove = (): void => {
+  discard.value = false;
+  if (record.value) void execute({ action: 'remove', id: record.value.id, confirmed: true });
+};
+
+// 新建路由没有音色参数，首次提交后也按候选标识接收后台进度。
+watch(
+  () => record.value && studio.voices.find((voice) => voice.id === record.value?.id)?.clone,
+  (item) => {
+    const current = record.value;
+    if (!item || !current || registering.value || item.id !== current.id) return;
+    if (item.busy === current.busy && item.sameAccount === current.sameAccount && item.stage === current.stage) return;
+    record.value = item;
+    step.value = item.stage === 'saved' ? 1 : 2;
+    error.value = '';
+  }
+);
+
+onMounted(async () => {
+  if (!record.value || editing.value || record.value.stage === 'removed') return;
+  try {
+    const file = await window.electronAPI!.voices.media(record.value.id, 'source');
+    if (!disposed) sample.value = new File([file.bytes], '原声', { type: file.type });
+  } catch {
+    error.value = '无法读取原声，请检查工作目录。';
+  }
+});
 
 onBeforeUnmount(() => {
-  window.clearTimeout(timer);
-  stopOriginal();
+  disposed = true;
 });
 </script>
 

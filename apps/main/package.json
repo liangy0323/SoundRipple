@@ -5,17 +5,20 @@
   "description": "SoundRipple Electron Main Process",
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc && tsc-alias",
+    "build": "tsc && tsc-alias && node build/microphone.mjs",
     "typecheck": "tsc --noEmit",
     "test": "pnpm build && node --test tests/unit/*.test.mjs"
   },
   "dependencies": {
     "@soundripple/preload": "workspace:*",
     "@soundripple/shared": "workspace:*",
-    "electron-store": "catalog:"
+    "electron-store": "catalog:",
+    "undici": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "electron": "catalog:",
+    "electron-builder": "catalog:",
     "tsc-alias": "catalog:",
     "typescript": "catalog:"
   },

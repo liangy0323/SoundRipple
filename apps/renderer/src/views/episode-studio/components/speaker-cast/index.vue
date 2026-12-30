@@ -103,7 +103,7 @@ const handleVoice = (id: string): void => {
   const next: Drama = { ...props.drama, edited: '刚刚编辑' };
   if (role.id === narrator) next.narratorVoiceId = id;
   else next.characters = next.characters.map((item) => (item.id === role.id ? { ...item, voiceId: id } : item));
-  studio.updateDrama(next);
+  void studio.updateDrama(next);
 };
 
 const handleAdd = (): void => {
@@ -113,7 +113,7 @@ const handleAdd = (): void => {
   open.value = true;
 };
 
-const handleSave = (): void => {
+const handleSave = async (): Promise<void> => {
   if (!valid.value) return;
   const next: Drama = { ...props.drama, edited: '刚刚编辑' };
   next.characters = [
@@ -126,7 +126,7 @@ const handleSave = (): void => {
       description: '',
     },
   ];
-  studio.updateDrama(next);
+  if (!(await studio.updateDrama(next))) return;
   open.value = false;
 };
 </script>

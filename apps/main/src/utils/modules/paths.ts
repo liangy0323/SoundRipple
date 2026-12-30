@@ -9,6 +9,14 @@ import { isDev } from './env';
  */
 const mainDistDirectory = path.resolve(__dirname, '../..');
 
+/** 原生输入探针从解包目录执行，不经过命令行解析器。 */
+export const getInputProbePath = (): string =>
+  path.join(
+    mainDistDirectory.replace(/app\.asar([\\/])/, 'app.asar.unpacked$1'),
+    'native',
+    process.platform === 'win32' ? 'input-state.exe' : 'input-state'
+  );
+
 /**
  * 开发时读取仓库品牌目录，打包后读取随包分发的 brand 目录。
  * Windows 优先使用多尺寸 ICO，缺失时回退到 PNG。无可用资源时保留系统图标。

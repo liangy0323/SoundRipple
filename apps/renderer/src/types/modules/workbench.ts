@@ -12,7 +12,7 @@ export type CoverPreset = keyof typeof COVER_PRESETS;
 export type DramaCover = CoverPreset | Blob;
 
 /**
- * 工作台发起创作的三种起点。
+ * 新建或编辑作品，以及作品内的两种原稿操作。
  */
 export type CreationMode = 'new' | 'book' | 'single';
 
@@ -38,7 +38,7 @@ export interface DramaEpisode {
    */
   duration?: number;
   /**
-   * 会话内的原稿。
+   * 当前版本的原稿。
    */
   script?: string;
 }
@@ -70,7 +70,7 @@ export interface DramaCharacter {
 }
 
 /**
- * 会话内的作品。整本原稿单独保留，确认分集前不计入剧集。
+ * 工作区作品。整本原稿单独保留，确认分集前不计入剧集。
  */
 export interface Drama {
   /**
@@ -98,6 +98,10 @@ export interface Drama {
    */
   latestId?: string;
   /**
+   * 实际编辑单集的时间，独立于封面和目录变更。
+   */
+  latestAt?: number;
+  /**
    * 整本导入保留的原稿，包含确认状态。
    */
   manuscript?: BookManuscript;
@@ -112,7 +116,7 @@ export interface Drama {
 }
 
 /**
- * 会话内保存原文件和提取的原文。章节纠错只调整标题在原文中的位置。
+ * 保存原文件和提取的原文。章节纠错只调整标题在原文中的位置。
  */
 export interface BookManuscript {
   /**

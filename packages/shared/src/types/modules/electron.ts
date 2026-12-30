@@ -1,3 +1,6 @@
+import type { SettingsAPI } from './settings';
+import type { StudioTasksAPI } from './studio-tasks';
+import type { WorkspaceAPI, VoiceAPI } from './workspace';
 import type { ThemeMode } from './theme';
 
 /**
@@ -33,7 +36,33 @@ export type FileChannel = 'file:pick-open' | 'file:pick-directory' | 'file:pick-
 /**
  * 主进程与安全桥接层约定的全部通道。
  */
-export type IpcChannel = AppChannel | ThemeChannel | WindowChannel | FileChannel;
+export type IpcChannel =
+  | 'settings:read'
+  | 'settings:apply'
+  | 'settings:test'
+  | 'settings:preflight'
+  | 'settings:inspect'
+  | 'settings:clear-cache'
+  | 'settings:check-updates'
+  | 'settings:pick-root'
+  | 'settings:storage-status'
+  | 'settings:storage-progress'
+  | AppChannel
+  | ThemeChannel
+  | WindowChannel
+  | FileChannel
+  | 'voices:clone'
+  | 'voices:microphone'
+  | 'voices:list'
+  | 'voices:media'
+  | 'workspace:load'
+  | 'workspace:save'
+  | 'tasks:list'
+  | 'tasks:start'
+  | 'tasks:control'
+  | 'tasks:clear-completed'
+  | 'tasks:result'
+  | 'tasks:changed';
 
 /**
  * 应用运行时基础信息与本机硬件摘要
@@ -305,6 +334,19 @@ export interface FileAPI {
  * Preload 通过 contextBridge 暴露给渲染进程的完整桥接接口
  */
 export interface IpcBridge {
+  /**
+   * 本地服务和偏好设置。
+   */
+  settings: SettingsAPI;
+  /**
+   * 后台任务接口。
+   */
+  tasks: StudioTasksAPI;
+  /**
+   * 本地创作工作区。
+   */
+  workspace: WorkspaceAPI;
+  voices: VoiceAPI;
   /**
    * 应用运行时信息查询
    */

@@ -20,7 +20,6 @@
     height: clamp(126px, min(15.8cqw, 20vh), 212px);
     overflow: hidden;
     color: var(--workbench-title);
-    transition: background-color var(--duration-fast);
 
     &--book {
       background-image: var(--workbench-book, none);
@@ -28,16 +27,18 @@
     &--single {
       background-image: var(--workbench-episode, none);
     }
-    &--voices {
-      background-image: var(--workbench-voice, none);
+    &--new {
+      background-color: var(--workbench-drama-scene);
+    }
+    &--clone {
+      background-color: var(--workbench-clone-scene);
+    }
+    &--audition {
+      background-color: var(--workbench-audition-scene);
     }
     &--single img {
       object-fit: contain;
       object-position: 20% center;
-    }
-    &--voices img {
-      filter: var(--workbench-line-filter);
-      mask-image: linear-gradient(90deg, currentColor 48%, transparent 66%);
     }
 
     img {
@@ -47,20 +48,35 @@
       height: 100%;
       z-index: -1;
       object-fit: cover;
-      transition: transform 360ms var(--ease-out);
     }
-    &:hover {
-      background-color: var(--bg-card-hover);
+    @media (prefers-reduced-motion: no-preference) {
+      &--book,
+      &--single {
+        img {
+          transition: transform 360ms var(--ease-out);
+        }
+        &:hover img {
+          transform: scale(1.045);
+        }
+        &:active img {
+          transform: scale(1.02);
+        }
+      }
+    }
+    &--book,
+    &--single {
+      transition: background-color var(--duration-fast);
 
-      img {
-        transform: scale(1.045);
-      }
       svg {
-        transform: translate(2px, -2px);
+        transition: transform var(--duration-fast);
       }
-    }
-    &:active img {
-      transform: scale(1.02);
+      &:hover {
+        background-color: var(--bg-card-hover);
+
+        svg {
+          transform: translate(2px, -2px);
+        }
+      }
     }
   }
 
@@ -82,8 +98,43 @@
       color: var(--workbench-action);
       font-size: var(--font-size-md);
     }
-    svg {
-      transition: transform var(--duration-fast);
+  }
+
+  &--workbench &__item {
+    justify-content: flex-start;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2;
+    padding-inline: 6%;
+
+    img {
+      object-fit: contain;
+      object-position: right center;
+      mask-image: var(--workbench-scene-mask);
+    }
+    strong {
+      font-size: clamp(var(--font-size-lg), 1.9cqw, 26px);
+    }
+    &:is(:hover, :focus-visible) span span {
+      color: var(--workbench-title);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  &--illustrated &__item {
+    background-color: color-mix(in srgb, var(--scene-tint) 38%, var(--bg-workspace));
+    &--new {
+      --scene-tint: var(--workbench-drama-scene);
+      --scene-accent: var(--workbench-paper);
+    }
+    &--clone {
+      --scene-tint: var(--workbench-clone-scene);
+      --scene-accent: var(--workbench-signal);
+    }
+    &--audition {
+      --scene-tint: var(--workbench-audition-scene);
+      --scene-accent: var(--workbench-mixer);
     }
   }
 
@@ -92,15 +143,20 @@
     &__item {
       height: 145px;
     }
+    &--workbench &__item {
+      height: 145px;
+      aspect-ratio: auto;
+      img {
+        width: min(100%, 290px);
+        inset-inline: auto 0;
+      }
+      strong {
+        font-size: var(--font-size-xl);
+      }
+    }
     &__item img {
       object-fit: contain;
       object-position: left;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    &__item img {
-      transition: none;
     }
   }
 }

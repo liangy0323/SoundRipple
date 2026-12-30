@@ -1,7 +1,7 @@
 <template>
   <base-dialog v-model="isOpen" :title="heading" :class="{ 'work-dialog--import': mode !== 'new' }">
-    <div class="work-dialog" :class="{ 'work-dialog--with-cover': mode === 'single' && !drama }">
-      <template v-if="!drama || mode === 'new'">
+    <div class="work-dialog">
+      <template v-if="mode === 'new'">
         <label for="work-title">作品名称</label>
         <base-input id="work-title" v-model="name" placeholder="输入作品名称" maxlength="60" autofocus clearable />
         <span>选择封面</span>
@@ -24,7 +24,7 @@
           </image-upload>
         </div>
       </template>
-      <div v-else class="work-dialog__target">
+      <div v-else-if="drama" class="work-dialog__target">
         <novel-cover class="work-dialog__thumbnail" :title="drama.dramaTitle" :cover="drama.cover" />
         {{ mode === 'book' ? '导入至' : '添加至' }}
         <strong :title="drama.dramaTitle">{{ drama.dramaTitle }}</strong>
@@ -54,17 +54,20 @@
         :key="fileKey"
         v-model="imported.script"
         :single="mode === 'single'"
+        @original="original = $event"
         @title="handleTitle"
         @book="book = $event"
       />
-      <small v-else>预览内容仅在本次会话中保留。</small>
+      <small v-else>{{ local ? '作品保存在本机。' : '预览内容仅在本次会话中保留。' }}</small>
     </div>
     <template #footer>
       <span v-if="mode !== 'new'" class="work-dialog__note">
-        <base-icon icon="Info" :size="14" />原稿仅在本次会话中保留
+        <base-icon icon="Info" :size="14" />{{ local ? '原稿保存在本机' : '原稿仅在本次会话中保留' }}
       </span>
       <base-button @click="isOpen = false">取消</base-button>
-      <base-button variant="primary" :disabled="!canSave" @click="handleSave">{{ submitLabel }}</base-button>
+      <base-button variant="primary" :disabled="!canSave || studio.saving" @click="handleSave">{{
+        submitLabel
+      }}</base-button>
     </template>
   </base-dialog>
 </template>
@@ -93,6 +96,8 @@ const custom = shallowRef<Blob>();
 const source = ref('paste');
 const pasted = ref({ title: '', script: '' });
 const imported = ref({ title: '', script: '' });
+const local = computed(() => studio.isLocal(drama.value?.id ?? ''));
+const original = shallowRef<File>();
 const book = shallowRef<BookManuscript>();
 const fileKey = ref(0);
 let suggestedTitle = '';
@@ -102,7 +107,7 @@ const characterCount = computed(() => pasted.value.script.replace(/\s/g, '').len
 const episodeNumber = computed(() => '第' + ((drama.value?.episodes.length ?? 0) + 1) + '集');
 const heading = computed(() => {
   if (mode.value === 'book') return '整本导入';
-  if (mode.value === 'single') return drama.value ? '添加单集' : '单集制作';
+  if (mode.value === 'single') return '添加单集';
   return drama.value ? '编辑作品' : '新建作品';
 });
 const submitLabel = computed(() => {
@@ -118,41 +123,43 @@ const handleCover = (image: Blob): void => {
 };
 
 const handleTitle = (title: string): void => {
-  if (mode.value === 'book' && drama.value) return;
-  const current = mode.value === 'single' ? imported.value.title : name.value;
-  if (current.trim() && current !== suggestedTitle) return;
+  if (mode.value !== 'single') return;
+  if (imported.value.title.trim() && imported.value.title !== suggestedTitle) return;
   suggestedTitle = title.slice(0, 60);
-  if (mode.value === 'single') imported.value.title = suggestedTitle;
-  else name.value = suggestedTitle;
+  imported.value.title = suggestedTitle;
 };
 
-const handleSave = (): void => {
+const handleSave = async (): Promise<void> => {
   if (!canSave.value) return;
-  const item: Drama = {
+  const draftWork: Drama = {
     ...(drama.value ?? { id: crypto.randomUUID(), episodes: [], characters: [] }),
     dramaTitle: name.value.trim(),
     cover: cover.value === 'custom' ? (custom.value ?? 'door') : cover.value,
     edited: '刚刚编辑',
   };
   if (mode.value === 'book') {
-    if (!book.value || item.manuscript || item.episodes.length) return;
-    item.manuscript = book.value;
+    if (!book.value || draftWork.manuscript || draftWork.episodes.length) return;
+    draftWork.manuscript = book.value;
   }
   if (mode.value === 'single') {
     const id = crypto.randomUUID();
     const title = draft.value.title.trim();
     const episodeTitle = title ? episodeNumber.value + ' · ' + title : episodeNumber.value;
-    item.episodes = [...item.episodes, { id, episodeTitle, script: draft.value.script }];
-    item.latestId = id;
+    draftWork.episodes = [...draftWork.episodes, { id, episodeTitle, script: draft.value.script }];
+    draftWork.latestId = id;
   }
-  updateDrama(item);
+  const item = await updateDrama(
+    draftWork,
+    mode.value === 'single' && source.value === 'file' ? original.value : undefined
+  );
+  if (!item) return;
   if (mode.value === 'book') {
     void router.push({ name: 'chapter-review', params: { dramaId: item.id } });
   } else if (mode.value === 'single' && item.latestId) {
     void router.push({
       name: 'episode',
       params: { dramaId: item.id, episodeId: item.latestId },
-      query: drama.value ? { from: 'drama' } : {},
+      query: { from: 'drama' },
     });
   } else if (!drama.value) {
     void router.push({ name: 'drama-detail', params: { dramaId: item.id } });
@@ -162,6 +169,7 @@ const handleSave = (): void => {
 
 watch(isOpen, (open) => {
   if (!open) return;
+  original.value = undefined;
   book.value = undefined;
   fileKey.value++;
   name.value = drama.value?.dramaTitle ?? '';

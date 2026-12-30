@@ -6,20 +6,18 @@
           <base-icon :icon="option.value === 'mic' ? 'Mic' : 'Upload'" :size="15" />{{ option.label }}
         </template>
       </base-segmented>
-      <base-select v-if="mic" v-model="device" :options="devices" aria-label="选择麦克风（演示）" />
+      <base-select v-if="mic" v-model="device" :options="devices" aria-label="选择麦克风" :disabled="recording" />
     </div>
 
     <template v-if="mic">
       <div class="voice-capture__stage">
         <canvas ref="canvas" aria-hidden="true" />
         <div class="voice-capture__clock">00:{{ String(seconds).padStart(2, '0') }} <small>/ 00:30</small></div>
-        <base-button v-if="!checked || fault" variant="primary" icon="Mic" :loading="checking" @click="checkDevice">
-          {{ checking ? '检测中' : fault ? '重新检测' : '检测麦克风' }}
+        <base-button v-if="!checked" variant="primary" icon="Mic" :loading="checking" @click="checkDevice">
+          {{ checking ? '检测中' : ready ? '重新录制' : error ? '重新检测' : '检测麦克风' }}
         </base-button>
         <base-button v-else-if="recording" variant="danger" icon="Square" @click="stop">停止录音</base-button>
-        <base-button v-else variant="primary" :icon="ready ? 'RotateCcw' : 'Mic'" @click="start">
-          {{ ready ? '重新录制' : '开始录音' }}
-        </base-button>
+        <base-button v-else variant="primary" icon="Mic" @click="start">开始录音</base-button>
         <small role="status" :class="{ 'base-field-error': error }">{{ hint }}</small>
       </div>
       <div>
@@ -59,19 +57,14 @@
         @change="selectFile(picker?.files?.[0])"
       />
       <span v-if="error" role="alert" class="base-field-error">{{ error }}</span>
-      <audio
-        v-if="url"
-        :key="url"
-        :src="url"
-        controls
-        aria-label="原声回放"
-        @error="error = '无法播放录音，请更换文件。'"
-      />
       <small>建议使用 10–20 秒自然说话的单人干声，避免背景音乐、混响和他人插话。</small>
     </template>
 
+    <voice-player v-if="preview" class="voice-capture__player" inline :voice="preview" />
     <div class="voice-capture__row">
-      <base-select v-if="mic" v-model="scenario" :options="scenarios" aria-label="模拟设备状态" />
+      <base-button v-if="mic && (checking || (checked && !recording))" variant="ghost" @click="reset"
+        >停止检测</base-button
+      >
       <base-button
         class="voice-capture__next"
         variant="primary"
@@ -84,16 +77,19 @@
 </template>
 
 <script setup lang="ts">
-import { useObjectUrl, useTheme } from '@/composables';
+import VoicePlayer from '@/components/business/voice-player/index.vue';
+import { VoiceRecorder } from '@/engine/voice-wave/recorder';
+import type { Voice } from '@/types';
+import { useTheme } from '@/composables';
 import { SilkWaveRenderer } from '@/engine/voice-wave/silk-wave';
 import { inspectVoiceSample } from '@/utils';
 
 /**
- * 记录入口只提供模拟时长，不制造虚假的音频文件。
+ * 通过本地格式、时长和内容检查后才进入授权。
  */
 interface Emits {
   /**
-   * 导入分支传递真实的本地文件。
+   * 两种来源都传递可回放的录音。
    */
   next: [sample: File | undefined, duration: number];
 }
@@ -103,19 +99,8 @@ const sources = [
   { value: 'mic', label: '麦克风录制' },
   { value: 'file', label: '上传音频' },
 ];
-const devices = [
-  { value: 'default', label: '系统默认麦克风' },
-  { value: 'usb', label: 'USB 麦克风（示例）' },
-];
-const scenarios = [
-  { value: 'ok', label: '演示 · 正常输入', message: '' },
-  { value: 'missing', label: '演示 · 无设备', message: '未找到麦克风，请连接设备或上传音频。' },
-  { value: 'denied', label: '演示 · 权限受限', message: '请在系统隐私设置中允许麦克风访问，然后重新检测。' },
-  { value: 'muted', label: '演示 · 已静音', message: '所选麦克风已静音，请解除静音后重试。' },
-  { value: 'quiet', label: '演示 · 无输入', message: '未检测到输入，请检查麦克风开关、音量和麦距。' },
-  { value: 'busy', label: '演示 · 无法打开', message: '无法打开麦克风，请检查设备占用或切换输入。' },
-  { value: 'lost', label: '演示 · 设备断开', message: '麦克风已断开，请重新连接后检测。' },
-];
+const defaultDevice = { value: 'default', label: '系统默认麦克风' };
+const devices = ref([defaultDevice]);
 const texts = [
   '下午三点，修表铺刚开门。有人把一只旧怀表放在柜台上，问我还能不能修。我翻到背面，发现上面刻着今天的日期。',
   '雨停的时候，巷子里只剩下屋檐的滴水声。我正准备关窗，忽然听见楼下有人喊我的名字。奇怪，他怎么知道我住在这里？',
@@ -125,7 +110,7 @@ const texts = [
 const source = ref('mic');
 const mic = computed(() => source.value === 'mic');
 const device = ref('default');
-const scenario = ref('ok');
+const warning = ref('');
 const checking = ref(false);
 const checked = ref(false);
 const error = ref('');
@@ -137,62 +122,133 @@ const picker = useTemplateRef<HTMLInputElement>('picker');
 const { themeMode } = useTheme();
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const sample = shallowRef<File>();
-const ready = computed(() => duration.value >= 2 && !recording.value && !checking.value && !error.value);
-const url = useObjectUrl(() => (ready.value ? sample.value : undefined));
-const fault = computed(() => checked.value && scenario.value !== 'ok');
+const ready = computed(() => !!sample.value && !checking.value && !error.value);
+const preview = computed<Voice | undefined>(() =>
+  sample.value
+    ? { id: 'original', source: 'clone', name: sample.value.name, sample: sample.value, age: '', gender: '', style: '' }
+    : undefined
+);
 const hint = computed(() => {
   if (error.value) return error.value;
-  if (checking.value) return '请说一句话，检查输入信号…';
-  if (!checked.value) return '录制前请先检测设备、权限和输入信号';
   if (recording.value && seconds.value >= 25) return '即将达到 30 秒上限，录制将自动停止';
-  if (recording.value) return '模拟录制中 · 建议朗读 10–20 秒，满 30 秒自动停止';
-  if (ready.value) return '模拟录制完成 · 未采集真实声音';
-  return '演示 · 设备可用，权限已允许，检测到输入';
+  if (warning.value) return warning.value;
+  if (checking.value) return '请说一句话，检查输入信号…';
+  if (recording.value) return '正在录制 · 建议朗读 10–20 秒，满 30 秒自动停止';
+  if (checked.value) return '已检测到声音，请点击开始录音';
+  return ready.value ? '录制完成，请回听确认声音清晰。' : '录制前请先检测设备、权限和输入信号';
 });
 
-let timer: number | undefined;
 let version = 0;
-let startedAt = 0;
+let recorder: VoiceRecorder | undefined;
+let wave: SilkWaveRenderer | undefined;
+let timeout: number | undefined;
+let idle: number | undefined;
 
 const reset = (): void => {
   version++;
-  window.clearInterval(timer);
+  window.clearTimeout(timeout);
+  window.clearTimeout(idle);
+  recorder?.close();
+  recorder = undefined;
+  checking.value = checked.value = recording.value = false;
   sample.value = undefined;
-  checking.value = false;
-  checked.value = false;
-  recording.value = false;
   duration.value = 0;
-  error.value = '';
+  warning.value = error.value = '';
 };
 
-const checkDevice = (): void => {
+const fail = (message: string): void => {
   reset();
-  checking.value = true;
-  timer = window.setTimeout(() => {
-    checking.value = false;
-    checked.value = true;
-    error.value = scenarios.find((item) => item.value === scenario.value)?.message ?? '';
-  }, 700);
+  error.value = message;
 };
 
-const elapsed = (): number => Math.min(30, (performance.now() - startedAt) / 1000);
+const refreshDevices = async (): Promise<void> => {
+  if (!navigator.mediaDevices) return;
+  const inputs = (await navigator.mediaDevices.enumerateDevices()).filter(
+    (item) => item.kind === 'audioinput' && item.deviceId && !['default', 'communications'].includes(item.deviceId)
+  );
+  devices.value = [
+    defaultDevice,
+    ...inputs.map((item, i) => ({ value: item.deviceId, label: item.label || '麦克风 ' + (i + 1) })),
+  ];
+};
 
 const stop = (): void => {
-  duration.value = elapsed();
-  window.clearInterval(timer);
-  recording.value = false;
-  if (duration.value < 2) error.value = '录音不足 2 秒，请重新录制。';
+  if (!recording.value || !recorder) return;
+  try {
+    void selectFile(recorder.finish());
+  } catch (e) {
+    fail(e instanceof Error ? e.message : '录制中断，请重新检测。');
+  }
 };
 
 const start = (): void => {
-  duration.value = 0;
-  error.value = '';
-  recording.value = true;
-  startedAt = performance.now();
-  timer = window.setInterval(() => {
-    duration.value = elapsed();
-    if (duration.value >= 30) stop();
-  }, 100);
+  try {
+    if (!recorder) return;
+    recorder.start();
+    recording.value = true;
+    warning.value = '';
+    window.clearTimeout(idle);
+  } catch {
+    fail('设备已断开，请重新检测。');
+  }
+};
+
+const checkDevice = async (): Promise<void> => {
+  reset();
+  const current = version;
+  checking.value = true;
+  const input = (recorder = new VoiceRecorder());
+  let voiced = 0;
+  let lastSound = performance.now();
+  let clipping = 0;
+  try {
+    await input.open(
+      device.value,
+      (rms, length, peak) => {
+        if (current !== version) return;
+        wave?.setPeak(peak);
+        const now = performance.now();
+        if (rms > 0.006) {
+          voiced++;
+          lastSound = now;
+        }
+        if (peak > 0.995) clipping = now + 1200;
+        warning.value =
+          now - lastSound > 3000
+            ? '输入过小，请检查静音开关、输入音量和麦距。'
+            : clipping > now
+              ? '音量过大，请稍微远离麦克风。'
+              : '';
+        if (checking.value && voiced >= 4) {
+          checking.value = false;
+          checked.value = true;
+          idle = window.setTimeout(() => fail('检测已暂停，请重新检测。'), 60000);
+        }
+        if (recording.value) {
+          if (length - duration.value >= 0.08) duration.value = length;
+          if (length >= 30) stop();
+        }
+      },
+      (message) => {
+        if (current === version) fail(message);
+      }
+    );
+    if (current !== version) return;
+    timeout = window.setTimeout(() => {
+      if (checking.value) fail('未检测到持续输入，请检查设备静音、音量或更换麦克风。');
+    }, 12000);
+    await refreshDevices();
+  } catch (reason) {
+    if (current !== version) return;
+    const messages: Record<string, string> = {
+      NotAllowedError: '麦克风访问被拒绝，请在系统隐私设置中开启权限后重试。',
+      NotFoundError: '未找到麦克风，请连接设备或上传音频。',
+      OverconstrainedError: '所选麦克风不可用，请重新选择设备。',
+      NotReadableError: '无法打开麦克风，请检查设备是否被占用。',
+    };
+    fail(reason instanceof Error ? (messages[reason.name] ?? reason.message) : '检测失败，请重新选择麦克风。');
+    void refreshDevices().catch(() => undefined);
+  }
 };
 
 const selectFile = async (file?: File): Promise<void> => {
@@ -214,26 +270,50 @@ const selectFile = async (file?: File): Promise<void> => {
 };
 
 watch([source, device], reset);
-watch(scenario, checkDevice);
 watch(
-  [canvas, themeMode],
-  ([element], _, cleanup) => {
+  canvas,
+  (element, _, cleanup) => {
     if (!element) return;
-    const wave = new SilkWaveRenderer(element);
-    const unwatch = watchEffect(() => {
-      wave.setMode(
-        fault.value ? 'silent' : recording.value || checking.value ? 'simulating' : ready.value ? 'ready' : 'idle'
-      );
-    });
+    const renderer = (wave = new SilkWaveRenderer(element));
+    const stopTheme = watch(themeMode, () => renderer.syncPalette(), { flush: 'post' });
+    const unwatch = watchEffect(() =>
+      renderer.setMode(
+        error.value
+          ? 'silent'
+          : (checking.value || checked.value) && recorder
+            ? 'recording'
+            : ready.value
+              ? 'ready'
+              : 'idle'
+      )
+    );
     cleanup(() => {
+      stopTheme();
       unwatch();
-      wave.dispose();
+      renderer.dispose();
+      wave = undefined;
     });
   },
   { flush: 'post', immediate: true }
 );
 
-onBeforeUnmount(reset);
+const handleDeviceChange = async (): Promise<void> => {
+  await refreshDevices().catch(() => undefined);
+  if (recorder && (device.value === 'default' || !devices.value.some((item) => item.value === device.value)))
+    fail('输入设备发生变化，请重新检测。');
+};
+
+onMounted(() => {
+  void refreshDevices().catch(() => undefined);
+  navigator.mediaDevices?.addEventListener('devicechange', handleDeviceChange);
+  window.addEventListener('pagehide', reset);
+});
+
+onBeforeUnmount(() => {
+  navigator.mediaDevices?.removeEventListener('devicechange', handleDeviceChange);
+  window.removeEventListener('pagehide', reset);
+  reset();
+});
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

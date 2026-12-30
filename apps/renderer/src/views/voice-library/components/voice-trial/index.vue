@@ -1,129 +1,205 @@
 <template>
   <div class="voice-trial">
-    <div class="voice-trial__row">
-      <label for="voice-line">自定义台词</label>
-      <base-button size="sm" variant="ghost" @click="line = example">使用示例台词</base-button>
-    </div>
-    <base-textarea
-      id="voice-line"
-      v-model="line"
-      :rows="3"
-      placeholder="写一句原声中没有的台词，听听这个角色会怎么说。"
-    />
-    <div class="voice-trial__row">
-      <small>演示 · 音色已就绪，试听和后续配音共用该音色</small>
-      <small :class="{ 'base-field-error': length > 10000 }">含提示词 {{ length }} / 10000</small>
-    </div>
-    <div class="voice-trial__row voice-trial__result">
-      <voice-avatar class="voice-trial__avatar" :src="props.avatar" :wave="playing ? 'preview' : undefined" />
-      <div>
-        <strong>{{ props.name }}</strong>
-        <small role="status">{{
-          playing
-            ? '正在演示播放 · 无声'
-            : heard
-              ? '无声演示完成，可重新试听或保存演示音色'
-              : '生成试听 · ¥1.00 / 分钟，按原始输出时长计费'
-        }}</small>
-      </div>
-      <base-button v-if="heard && !playing" icon="Play" @click="play">回放演示</base-button>
-      <base-button :disabled="!line.trim() || length > 10000 || playing" @click="confirming = true">{{
-        heard ? '重新生成' : '生成试听'
-      }}</base-button>
-    </div>
-    <footer class="voice-trial__row">
-      <base-button icon="RotateCcw" @click="emits('restart')">重新采集</base-button>
-      <base-button variant="primary" :disabled="!heard || playing" @click="emits('save')">保存音色</base-button>
+    <template v-if="hasTrial">
+      <voice-player
+        v-if="candidate"
+        ref="player"
+        class="voice-trial__player"
+        inline
+        :label="props.record?.name"
+        :voice="candidate"
+        @play="emits('play')"
+      />
+      <p class="voice-trial__line">{{ props.record?.line }}</p>
+    </template>
+    <template v-else-if="!recovering">
+      <label for="voice-line">试听台词</label>
+      <base-textarea id="voice-line" v-model="line" :disabled="!!props.action" :rows="3" placeholder="输入想听的台词" />
+      <small :class="{ 'base-field-error': tooLong }">{{
+        tooLong ? '台词过长，请缩短后再试。' : '可直接使用示例，也可以改成自己的台词。生成按时长计费。'
+      }}</small>
+    </template>
+
+    <p v-if="message" role="status" :class="{ 'base-field-error': playbackError }">{{ message }}</p>
+    <footer>
+      <base-button
+        variant="ghost"
+        icon="RotateCcw"
+        :disabled="!!props.action || props.record?.stage === 'generating'"
+        @click="emits('restart')"
+        >重新采集</base-button
+      >
+      <base-button
+        v-if="props.record?.stage === 'generating'"
+        variant="primary"
+        :disabled="!!props.action"
+        @click="reconciling = true"
+        >核对账单</base-button
+      >
+      <template v-else>
+        <base-button
+          v-if="hasTrial || recovering"
+          :disabled="!!props.action"
+          :loading="props.action === 'generate'"
+          @click="handleRegenerate"
+          >重新生成</base-button
+        >
+        <base-button
+          v-if="props.record?.stage === 'download'"
+          variant="primary"
+          :disabled="!!props.action"
+          :loading="props.action === 'download'"
+          @click="emits('download')"
+          >重试下载</base-button
+        >
+        <base-button v-else-if="playbackError" variant="primary" :disabled="!!props.action" @click="reload++"
+          >重新加载</base-button
+        >
+        <base-button
+          v-else-if="hasTrial && props.record"
+          variant="primary"
+          :loading="props.action === 'accept'"
+          :disabled="!candidate || !!props.action"
+          @click="emits('save', props.record.line)"
+          >保存音色</base-button
+        >
+        <base-button
+          v-else
+          variant="primary"
+          :disabled="!canGenerate"
+          :loading="props.action === 'generate'"
+          @click="confirming = true"
+          >生成试听</base-button
+        >
+      </template>
     </footer>
-    <base-dialog v-model="confirming" title="确认生成试听">
-      正式接入后，每次生成将按原始输出时长以 ¥1.00 /
-      分钟单独计费，回放已有结果免费。本次仅演示播放过程，不会上传或扣费。
+    <base-dialog v-model="confirming" :title="replacing ? '重新生成试听' : '确认生成试听'">
+      <div class="voice-trial">
+        <template v-if="replacing">
+          <label for="voice-retry-line">试听台词</label>
+          <base-textarea id="voice-retry-line" v-model="line" :rows="3" placeholder="输入想听的台词" />
+          <small v-if="tooLong" class="base-field-error">台词过长，请缩短后再试。</small>
+        </template>
+        <span
+          >使用已注册的音色生成试听，按原始输出时长 ¥1.00 / 分钟计费，实际以方舟账单为准。{{
+            replacing ? '重新生成会另行计费并替换当前试听。' : ''
+          }}</span
+        >
+      </div>
       <template #footer>
         <base-button @click="confirming = false">取消</base-button>
-        <base-button variant="primary" @click="play">确认演示</base-button>
+        <base-button variant="primary" :disabled="!canGenerate" @click="handleGenerate">确认付费生成</base-button>
+      </template>
+    </base-dialog>
+    <base-dialog v-model="reconciling" title="上次生成结果未知">
+      请先在方舟控制台核对用量。确认后允许再次生成，可能产生新的费用，本次确认不会发送请求。
+      <template #footer>
+        <base-button @click="reconciling = false">取消</base-button>
+        <base-button
+          variant="primary"
+          @click="
+            reconciling = false;
+            emits('reconcile');
+          "
+          >已核对账单</base-button
+        >
       </template>
     </base-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
+import VoicePlayer from '@/components/business/voice-player/index.vue';
+import type { CloneCommand, CloneSummary } from '@soundripple/shared';
+import type { Voice } from '@/types';
 
-/**
- * 注册就绪后进入试听。
- */
 interface Props {
-  /**
-   * 本次验收的音色名称。
-   */
-  name: string;
-  /**
-   * 与音色资料、列表共用头像。
-   */
-  avatar?: string;
-  /**
-   * 开始回放原声时中止试听。
-   */
-  playingOriginal: boolean;
+  /** 待验收的音色。 */
+  record?: CloneSummary;
+  /** 提交期间锁定台词。 */
+  action?: CloneCommand['action'];
 }
 
 const props = defineProps<Props>();
 
-/**
- * 演示操作不调用方舟。
- */
 interface Emits {
-  /**
-   * 放弃候选并回到采集。
-   */
   restart: [];
-  /**
-   * 试听后保留到本次会话。
-   */
-  save: [];
-  /**
-   * 播放时停止原声。
-   */
+  save: [line: string];
+  generate: [line: string];
   play: [];
+  reconcile: [];
+  download: [];
 }
 
 const emits = defineEmits<Emits>();
 const example = '你把表留在这里，明天上午再过来吧。等等，这只表是谁送给你的？';
-const line = ref('');
-const length = computed(() => Array.from('说话人使用@音频1。只读冒号后的台词。\n说话人：' + line.value.trim()).length);
+const line = ref(props.record?.line || example);
 const confirming = ref(false);
-const heard = ref(false);
-const playing = ref(false);
-let timer: number | undefined;
+const reconciling = ref(false);
+const player = useTemplateRef<InstanceType<typeof VoicePlayer>>('player');
+const candidate = shallowRef<Voice>();
+const playbackError = ref(false);
+const reload = ref(0);
 
-const reset = (): void => {
-  window.clearTimeout(timer);
-  playing.value = false;
-  heard.value = false;
+const hasTrial = computed(() => props.record?.stage === 'trial');
+const recovering = computed(() => props.record?.stage === 'generating' || props.record?.stage === 'download');
+const replacing = computed(() => hasTrial.value || props.record?.stage === 'download');
+const tooLong = computed(
+  () => ('说话人使用@音频1。只读冒号后的台词，不念角色名，不加配乐。\n说话人：' + line.value.trim()).length > 10000
+);
+const canGenerate = computed(() => !!line.value.trim() && !tooLong.value && !props.action);
+const message = computed(() => {
+  if (props.action === 'generate') return '正在生成试听，可以先返回音色库。';
+  if (props.action === 'download') return '正在下载已生成的试听。';
+  if (props.action === 'accept') return '正在保存音色。';
+  if (props.action) return '正在处理，请稍候。';
+  if (playbackError.value) return '无法读取试听，请检查工作目录后重新加载，无需再次付费。';
+  if (props.record?.stage === 'generating') return '上次生成结果未知，请先核对用量。';
+  if (props.record?.stage === 'download') return '已生成，重试下载不会重新计费。';
+  if (hasTrial.value && !candidate.value) return '正在加载试听…';
+  return '';
+});
+
+const handleRegenerate = (): void => {
+  player.value?.pause();
+  line.value = props.record?.line || example;
+  confirming.value = true;
 };
 
-const play = (): void => {
-  emits('play');
+const handleGenerate = (): void => {
+  if (!canGenerate.value) return;
   confirming.value = false;
-  playing.value = true;
-  timer = window.setTimeout(() => {
-    playing.value = false;
-    heard.value = true;
-  }, 2200);
+  emits('generate', line.value.trim());
 };
 
+// 保存始终关联本次生成的台词。重新生成弹窗中的修改仅在确认付费后提交。
 watch(
-  () => props.playingOriginal,
-  (original) => {
-    if (original && playing.value) {
-      window.clearTimeout(timer);
-      playing.value = false;
+  [() => props.record, reload],
+  async ([record], _, cleanup) => {
+    let active = true;
+    cleanup(() => {
+      active = false;
+    });
+    candidate.value = undefined;
+    playbackError.value = false;
+    if (record?.stage !== 'trial') return;
+    try {
+      const file = await window.electronAPI!.voices.media(record.id, 'sample');
+      if (active)
+        candidate.value = {
+          ...record,
+          name: '克隆试听',
+          sample: new File([file.bytes], '试听.wav', { type: file.type }),
+          source: 'clone',
+        };
+    } catch {
+      if (active) playbackError.value = true;
     }
-  }
+  },
+  { immediate: true }
 );
 
-watch(line, reset);
-onBeforeUnmount(reset);
+defineExpose({ pause: (): void => player.value?.pause() });
 </script>
 
 <style lang="scss" scoped>
@@ -131,33 +207,38 @@ onBeforeUnmount(reset);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
-  &__row {
+  &__player {
+    background: var(--color-primary-soft);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    border: 0;
+  }
+  footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 10px;
-  }
-  &__result {
-    background: var(--voice-studio-bg);
-    border-radius: var(--radius-lg);
-    padding: 14px;
-    margin-block: 6px;
-    div {
-      flex: 1;
-      min-width: 0;
-    }
-    strong {
-      display: block;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+    margin-top: 8px;
+    > :first-child {
+      margin-right: auto;
     }
   }
-  &__avatar {
-    width: 54px;
+  p {
+    margin: 0;
+    font-size: var(--font-size-md);
   }
-  small:not(.base-field-error) {
+  &__line {
+    max-height: 8em;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding-inline: 16px;
+    line-height: 1.8;
+  }
+  small:not(.base-field-error),
+  p:not(.base-field-error) {
     color: var(--text-secondary);
+  }
+  small {
     font-size: var(--font-size-sm);
   }
 }

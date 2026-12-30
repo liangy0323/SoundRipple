@@ -71,7 +71,11 @@
 
     <base-dialog v-model="showDelete" title="删除作品">
       <div class="page-drama-hub__confirm">
-        确定删除「{{ selected?.dramaTitle }}」吗？本次会话中的作品和原稿将被移除，本地文件不受影响。
+        确定删除「{{ selected?.dramaTitle }}」吗？{{
+          selected && studio.isLocal(selected.id)
+            ? '作品及原稿将归档并从列表移除，原始文件不受影响。'
+            : '此示例将在本次会话中移除，本地文件不受影响。'
+        }}
       </div>
       <template #footer>
         <base-button @click="showDelete = false">取消</base-button>
@@ -128,10 +132,10 @@ const handleConfirmDelete = (item: Drama, close: () => void): void => {
   showDelete.value = true;
 };
 
-const handleDelete = (): void => {
+const handleDelete = async (): Promise<void> => {
   if (!showDelete.value || !selected.value) return;
+  if (!(await removeDrama(selected.value.id))) return;
   showDelete.value = false;
-  removeDrama(selected.value.id);
   selected.value = undefined;
 };
 </script>

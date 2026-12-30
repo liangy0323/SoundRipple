@@ -71,6 +71,9 @@
     gap: 7px;
     color: var(--text-secondary);
     font-size: var(--font-size-sm);
+    &--error {
+      color: var(--status-danger);
+    }
   }
 
   &__tools {
@@ -82,7 +85,7 @@
     margin-left: -9px;
   }
   &__filter {
-    width: 82px;
+    width: 106px;
     background: transparent;
     border-color: transparent;
 
@@ -161,7 +164,10 @@
     strong {
       font-weight: 600;
     }
-    span {
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       flex: none;
       padding: 2px 6px;
       font-size: var(--font-size-sm);

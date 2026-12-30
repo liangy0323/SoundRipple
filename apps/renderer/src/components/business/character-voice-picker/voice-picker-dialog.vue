@@ -7,13 +7,20 @@
         clearable
         icon="Search"
         aria-label="搜索可用音色"
-        placeholder="搜索音色名称、描述"
+        placeholder="搜索音色名称、描述或 ID"
       />
     </div>
     <div class="voice-picker__filters">
-      <base-select v-model="age" :options="ageOptions" :disabled="ageOptions.length === 1" aria-label="筛选年龄" />
+      <base-select
+        v-model="age"
+        variant="filter"
+        :options="ageOptions"
+        :disabled="ageOptions.length === 1"
+        aria-label="筛选年龄"
+      />
       <base-select
         v-model="gender"
+        variant="filter"
         :options="genderOptions"
         :disabled="genderOptions.length === 1"
         aria-label="筛选性别"
@@ -22,9 +29,9 @@
       <base-button variant="ghost" size="sm" icon="RotateCcw" :disabled="!filtered" @click="reset">重置</base-button>
     </div>
     <div class="voice-picker__list">
-      <base-scrollbar v-if="rows.length" :key="[source, age, gender, keyword].join(':')">
+      <base-scrollbar v-if="rows.length" @scroll.passive="handleScroll" :key="[source, age, gender, keyword].join(':')">
         <div
-          v-for="voice in rows"
+          v-for="voice in visible"
           :key="voice.id"
           class="voice-picker__row"
           :class="{ 'voice-picker__row--selected': voice.id === voiceId }"
@@ -34,10 +41,11 @@
             class="voice-picker__preview"
             :aria-label="(playing === voice ? '停止试听' : '试听') + voice.name"
             :aria-pressed="playing === voice"
+            :disabled="voice.hasSample === false"
             @click="playing = playing === voice ? undefined : voice"
           >
             <voice-avatar class="voice-picker__avatar" :src="voice.avatar" :wave="playing === voice ? wave : undefined">
-              <span class="voice-picker__play"
+              <span v-if="voice.hasSample !== false" class="voice-picker__play"
                 ><base-icon :icon="playing === voice ? 'Pause' : 'Play'" :size="14"
               /></span>
             </voice-avatar>
@@ -52,7 +60,7 @@
               <span
                 ><strong>{{ voice.name }}</strong> {{ voice.age }}{{ voice.gender }}</span
               >
-              <span>{{ voice.style }}</span>
+              <span>{{ voice.style || (voice.source === 'system' ? voice.id.slice(4) : '') }}</span>
             </span>
             <base-icon v-if="voice.id === voiceId" icon="Check" />
           </button>
@@ -76,8 +84,8 @@
 import SoundEmpty from '@/components/business/sound-empty/index.vue';
 import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 import VoicePlayer from '@/components/business/voice-player/index.vue';
-import { getVoiceFilterOptions, useVoiceFilters } from '@/composables';
-import { useStudioStore } from '@/stores';
+import { getVoiceFilterOptions, useVoiceFilters, useVoiceRows } from '@/composables';
+import { useSettingsStore, useStudioStore } from '@/stores';
 import type { Voice, VoiceWaveSource } from '@/types';
 
 const voiceId = defineModel<string>({ required: true });
@@ -96,7 +104,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { title: '选择配音音色' });
 
-const { availableVoices } = storeToRefs(useStudioStore());
+const settings = useSettingsStore();
+const { availableVoices, voices: library } = storeToRefs(useStudioStore());
 const sources = [
   { label: '系统音色', value: 'system' },
   { label: '克隆音色', value: 'clone' },
@@ -106,9 +115,10 @@ const playing = shallowRef<Voice>();
 const wave = shallowRef<VoiceWaveSource>();
 
 const voices = computed(() =>
-  open.value ? [...availableVoices.value.values()].filter((voice) => voice.source === source.value) : []
+  open.value ? library.value.filter((voice) => !voice.preview && voice.source === source.value) : []
 );
 const { age, gender, keyword, rows, reset } = useVoiceFilters(voices);
+const { visible, handleScroll } = useVoiceRows(rows);
 const filtered = computed(() => age.value !== 'all' || gender.value !== 'all' || !!keyword.value.trim());
 
 const ageOptions = computed(() => getVoiceFilterOptions(voices.value, 'age'));
@@ -124,6 +134,7 @@ watch(open, (visible) => {
     playing.value = undefined;
     return;
   }
+  void settings.ensureSpeakerProfiles();
   source.value = availableVoices.value.get(voiceId.value)?.source ?? 'system';
   reset();
 });
@@ -131,7 +142,7 @@ watch(open, (visible) => {
 watch(source, reset);
 
 watch(rows, (items) => {
-  if (playing.value && !items.includes(playing.value)) playing.value = undefined;
+  if (playing.value) playing.value = items.find((item) => item.id === playing.value?.id);
 });
 </script>
 

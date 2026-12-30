@@ -21,9 +21,13 @@
         </footer>
       </div>
       <div class="studio-progress__actions">
-        <base-button variant="ghost" :disabled="leaving" @click="emits('cancel')">取消任务</base-button>
-        <base-button :icon="paused ? 'Play' : 'Pause'" :disabled="leaving" @click="jobs.togglePause(props.task)">
-          {{ paused ? '继续' : '暂停' }}
+        <base-button variant="ghost" :disabled="leaving || stopping" @click="emits('cancel')">取消任务</base-button>
+        <base-button
+          :icon="paused ? 'Play' : 'Pause'"
+          :disabled="leaving || stopping"
+          @click="jobs.togglePause(props.task)"
+        >
+          {{ retry ? '重试' : paused ? '继续' : '暂停' }}
         </base-button>
         <base-button
           variant="primary"
@@ -87,13 +91,24 @@ const running = computed(() => props.task.status === 'running');
 const queued = computed(() => props.task.status === 'queued');
 const paused = computed(() => props.task.status === 'paused');
 
+const stopping = computed(() => props.task.status === 'stopping');
+const retry = computed(() => props.task.status === 'failed' || props.task.status === 'blocked');
 const heading = computed(() => {
+  if (stopping.value) return '正在停止';
+  if (retry.value) return '任务需要处理';
   if (paused.value) return '任务已暂停';
   if (queued.value) return prepare.value ? '等待制作剧本' : '等待制作音频';
   return prepare.value ? '正在制作本集剧本' : '正在模拟整集制作';
 });
 
 const detail = computed(() => {
+  if (stopping.value) return '正在保存当前进度';
+  if (retry.value) {
+    if (props.task.reason === 'VOICE_CHANGED') return '角色选声已变更，请取消后重新校对';
+    if (props.task.reason === 'SOURCE_CHANGED') return '原稿已变化，请取消后重新分析';
+    if (props.task.reason === 'RECEIPT_UNKNOWN') return '请求结果待核对，已停止派发';
+    return '本地处理失败，请检查磁盘后重试';
+  }
   if (queued.value) {
     const queue = jobs.tasks.filter((task) => task.mode === props.task.mode && task.status === 'queued');
     return '当前排在第 ' + (queue.indexOf(props.task) + 1) + ' 位，轮到本集时自动开始';
@@ -116,7 +131,7 @@ const handleBackground = async (): Promise<void> => {
   if (leaving.value) return;
   leaving.value = true;
   const node = orb.value;
-  if (node && !paused.value && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (node && !document.hidden && !paused.value && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const rect = node.getBoundingClientRect();
     const x = innerWidth - 51 - rect.left - rect.width / 2;
     const y = innerHeight - 51 - rect.top - rect.height / 2;

@@ -3,9 +3,10 @@ import { DEFAULT_THEME_MODE, IPC_CHANNELS, PORT_BRIDGE_TAG, THEME_BACKGROUND_COL
 
 it('桌面通道唯一且使用域名和短横线操作名', () => {
   const channels = Object.values(IPC_CHANNELS);
-  expect(channels).toHaveLength(15);
+  expect(channels).toHaveLength(37);
   expect(new Set(channels).size).toBe(channels.length);
-  for (const channel of channels) expect(channel).toMatch(/^(app|theme|window|file):[a-z]+(?:-[a-z]+)*$/);
+  for (const channel of channels)
+    expect(channel).toMatch(/^(app|theme|window|file|workspace|tasks|settings|voices):[a-z]+(?:-[a-z]+)*$/);
   expect(PORT_BRIDGE_TAG).toBe('__soundripple_port__');
 });
 

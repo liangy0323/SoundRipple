@@ -36,5 +36,12 @@ export const inspectVoiceSample = async (file: File): Promise<number> => {
   if (!Number.isFinite(decoded.duration) || decoded.duration < 2 || decoded.duration > 30) {
     throw new Error('请选择时长为 2–30 秒的录音。');
   }
-  return decoded.duration;
+  let audible = 0;
+  for (let i = 0; i < decoded.numberOfChannels; i++) {
+    const data = decoded.getChannelData(i);
+    for (const value of data) {
+      if (Math.abs(value) > 0.003 && ++audible > 0.02 * decoded.sampleRate) return decoded.duration;
+    }
+  }
+  throw new Error('未检测到有效声音，请检查输入或更换录音。');
 };

@@ -2,7 +2,8 @@
   <div class="sound-empty">
     <svg
       class="sound-empty__art"
-      :style="{ color: props.color ?? 'var(--color-primary)' }"
+      :class="{ 'sound-empty__art--characters': props.illustration === 'characters' }"
+      :style="{ color: props.color }"
       :width="props.size"
       viewBox="0 0 288 192"
       aria-hidden="true"
@@ -55,76 +56,31 @@
       </template>
       <template v-else>
         <defs>
-          <radialGradient :id="id + '-shadow'">
-            <stop stop-color="currentColor" stop-opacity=".22" />
-            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
-          </radialGradient>
-          <linearGradient :id="id + '-band'" x2="0" y2="1">
-            <stop stop-color="var(--glint)" />
-            <stop offset=".24" stop-color="var(--light)" />
-            <stop offset=".68" stop-color="currentColor" />
-            <stop offset="1" stop-color="var(--shade)" />
+          <linearGradient :id="id + '-inside'" x2="0" y2="1">
+            <stop stop-color="currentColor" stop-opacity=".32" />
+            <stop offset="1" stop-color="currentColor" stop-opacity=".12" />
           </linearGradient>
-          <linearGradient :id="id + '-shell'" x1=".2" x2=".75" y2="1">
-            <stop stop-color="var(--glint)" />
-            <stop offset=".38" stop-color="var(--light)" />
-            <stop offset=".76" stop-color="currentColor" />
-            <stop offset="1" stop-color="var(--shade)" />
+          <linearGradient :id="id + '-front'" x2="0" y2="1">
+            <stop stop-color="color-mix(in srgb, currentColor 10%, var(--bg-workspace))" />
+            <stop offset="1" stop-color="color-mix(in srgb, currentColor 21%, var(--bg-workspace))" />
           </linearGradient>
-          <linearGradient :id="id + '-pad'" x2="1" y2=".18">
-            <stop stop-color="var(--ink)" />
-            <stop offset=".26" stop-color="var(--shade)" />
-            <stop offset=".54" stop-color="currentColor" />
-            <stop offset="1" stop-color="var(--ink)" />
-          </linearGradient>
-          <linearGradient :id="id + '-wave'">
-            <stop stop-color="currentColor" stop-opacity="0" />
-            <stop offset=".24" stop-color="currentColor" />
-            <stop offset=".36" stop-color="currentColor" stop-opacity="0" />
-            <stop offset=".64" stop-color="currentColor" stop-opacity="0" />
-            <stop offset=".76" stop-color="currentColor" />
-            <stop offset="1" stop-color="currentColor" stop-opacity="0" />
-          </linearGradient>
-          <path :id="id + '-star'" d="M0-10Q1-1 9 0Q1 1 0 10Q-1 1-9 0Q-1-1 0-10" />
-          <g :id="id + '-ear'">
-            <rect x="-12" y="-46" width="13" height="28" rx="4" :fill="paint('pad')" />
-            <rect x="-22" y="-25" width="37" height="52" rx="18" :fill="paint('shell')" />
-            <path d="M-19 1v-9q0-9 8-12" fill="none" stroke="var(--glint)" stroke-width="2" stroke-linecap="round" />
-            <rect x="-7" y="-31" width="25" height="64" rx="12" :fill="paint('pad')" />
-            <rect x="5" y="-29" width="16" height="59" rx="8" :fill="paint('shell')" />
-            <ellipse cx="16" cy="1" rx="5" ry="22" :fill="paint('pad')" />
-            <path d="M-3-20Q-3-28 5-28" stroke="var(--light)" fill="none" stroke-linecap="round" />
-          </g>
         </defs>
-
-        <ellipse cx="144" cy="173" rx="84" ry="9" :fill="paint('shadow')" />
-        <ellipse cx="144" cy="94" rx="136" ry="94" :fill="paint('shadow')" opacity=".38" />
-        <g :stroke="paint('wave')" fill="none" opacity=".24">
-          <path d="M0 103C34 103 44 61 81 84S148 147 195 108S243 80 288 110" />
-          <path d="M0 103C44 120 59 54 111 94S177 139 216 101S253 106 288 110" />
-          <path d="M0 103C39 135 68 63 109 103S191 129 222 107S254 122 288 110" />
+        <ellipse cx="144" cy="166" rx="110" ry="10" fill="currentColor" opacity=".08" />
+        <!-- 虚线框和静音轨只标出缺失内容的位置。 -->
+        <g fill="none" stroke="currentColor" stroke-linecap="round">
+          <rect x="94" y="20" width="100" height="54" rx="10" stroke-width="2.5" stroke-dasharray="6 7" opacity=".46" />
+          <path d="M114 47h60" stroke-width="3" stroke-dasharray="1 7.5" opacity=".5" />
+          <path d="M71 47l-10-6m5 22H53m164-16 10-6m-5 22h13" stroke-width="3" opacity=".26" />
         </g>
-        <g fill="currentColor">
-          <use :href="'#' + id + '-star'" transform="translate(51 55) scale(.78)" />
-          <use :href="'#' + id + '-star'" transform="translate(231 50) scale(1.13)" />
-          <use :href="'#' + id + '-star'" transform="translate(247 133) scale(.56)" />
-          <circle cx="31" cy="118" r="3" opacity=".35" />
-          <circle cx="72" cy="32" r="2" opacity=".5" />
-          <circle cx="255" cy="72" r="2.5" opacity=".4" />
-        </g>
-
-        <g fill="none" stroke-linecap="round">
-          <path d="M75 96a69 69 0 0 1 138 0" stroke="var(--shade)" stroke-width="14" />
-          <path d="M72 92a72 72 0 0 1 144 0" :stroke="paint('band')" stroke-width="14" />
-          <path d="M79 54a74 74 0 0 1 112-22" stroke="var(--color-white)" stroke-width="2" opacity=".7" />
+        <g stroke="currentColor" stroke-width="2" stroke-opacity=".32" stroke-linejoin="round">
+          <path d="M60 120l26-31q3-4 10-4h96q7 0 10 4l26 31" :fill="paint('inside')" />
+          <path d="M94 86v19m100-19v19" fill="none" stroke-opacity=".18" />
+          <path d="M74 120l20-15h100l20 15" fill="var(--bg-workspace)" stroke-opacity=".18" />
           <path
-            d="M107 101v4m7-11v18m7-24v30m7-20v10m8-25v40m8-48v56m8-38v20m8-27v34m7-24v14m7-17v20m7-12v4"
-            :stroke="paint('band')"
-            stroke-width="4"
+            d="M60 120h49q5 0 7 5l3 6q2 4 8 4h34q6 0 8-4l3-6q2-5 7-5h49v34q0 11-11 11H71q-11 0-11-11Z"
+            :fill="paint('front')"
           />
         </g>
-        <use :href="'#' + id + '-ear'" transform="translate(85 125) rotate(-16)" />
-        <use :href="'#' + id + '-ear'" transform="translate(203 125) scale(-1 1) rotate(-16)" />
       </template>
     </svg>
     <strong class="sound-empty__title">{{ props.title }}</strong>
@@ -139,9 +95,9 @@
  */
 interface Props {
   /**
-   * 保留音频页的耳机插画，角色管理使用人物卡片。
+   * 默认显示空托盘，角色管理使用人物卡片。
    */
-  illustration?: 'headphones' | 'characters';
+  illustration?: 'tray' | 'characters';
   /** 空状态标题 */
   title: string;
   /** 补充说明 */
@@ -153,7 +109,7 @@ interface Props {
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  illustration: 'headphones',
+  illustration: 'tray',
   size: 260,
 });
 
@@ -174,19 +130,21 @@ const paint = (name: string) => `url(#${id}-${name})`;
   text-align: center;
 
   &__art {
-    --glint: color-mix(in srgb, currentColor 28%, var(--color-white));
-    --light: color-mix(in srgb, currentColor 64%, var(--color-white));
-    --shade: color-mix(in srgb, currentColor 68%, var(--color-black));
-    --ink: color-mix(in srgb, currentColor 38%, var(--color-black));
+    color: var(--text-muted);
     max-width: 100%;
     height: auto;
-    margin-bottom: 8px;
+
+    &--characters {
+      margin-bottom: 8px;
+      --shade: color-mix(in srgb, currentColor 68%, var(--color-black));
+      color: var(--color-primary);
+    }
   }
 
   &__title {
-    color: var(--text-primary);
-    font-size: var(--font-size-lg);
-    font-weight: 600;
+    color: var(--text-muted);
+    font-size: var(--font-size-md);
+    font-weight: 400;
   }
 
   &__description {

@@ -6,7 +6,7 @@
           <header class="page-workspace__section-head">
             <h2>快捷入口</h2>
           </header>
-          <creation-entries @choose="handleEntry" />
+          <creation-entries illustrated />
         </section>
 
         <section class="page-workspace__section">
@@ -35,7 +35,7 @@
             class="page-workspace__empty"
             :size="144"
             :title="dramas.length ? '还没有最近编辑的剧集' : '还没有作品'"
-            :description="dramas.length ? undefined : '从整本原稿或一集剧本开始，制作你的第一部有声剧。'"
+            :description="dramas.length ? undefined : '前往「有声剧」新建作品，再导入整本原稿或添加单集。'"
           >
             <base-button v-if="dramas.length" variant="ghost" @click="router.push({ name: 'dramas' })"
               >查看有声剧</base-button
@@ -47,7 +47,7 @@
           <header class="page-workspace__section-head">
             <h2>工作室概况</h2>
           </header>
-          <studio-overview :dramas="dramas" :activity="activity" :voice-count="voices.length" />
+          <studio-overview :dramas="dramas" :activity="activity" :voice-count="voiceCount" />
         </section>
       </div>
     </base-scrollbar>
@@ -60,19 +60,12 @@ import CreationEntries from '@/components/business/creation-entries/index.vue';
 import RecentCard from './components/recent-card/index.vue';
 import StudioOverview from './components/studio-overview/index.vue';
 import { useStudioStore } from '@/stores';
-import type { CreationMode } from '@/types';
 
 const router = useRouter();
 const studio = useStudioStore();
 const { dramas, recentEpisodes, activity, voices } = storeToRefs(studio);
-const { openWork } = studio;
+const voiceCount = computed(() => voices.value.filter((voice) => !voice.preview).length);
 const playing = ref('');
-
-const handleEntry = (id: CreationMode | 'voices'): void => {
-  playing.value = '';
-  if (id === 'voices') void router.push({ name: 'voices' });
-  else openWork(id);
-};
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

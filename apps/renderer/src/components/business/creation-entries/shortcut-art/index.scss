@@ -1,0 +1,92 @@
+.shortcut-art {
+  --surface: color-mix(in srgb, var(--workbench-glass) 95%, var(--scene-accent));
+  --edge: color-mix(in srgb, var(--workbench-edge) 68%, var(--scene-accent));
+  --side: color-mix(in srgb, var(--workbench-glass) 65%, var(--edge));
+  --ink: color-mix(in srgb, var(--edge) 72%, var(--scene-accent));
+  --key: color-mix(in srgb, var(--scene-accent) 36%, var(--color-black));
+  --symbol: color-mix(in srgb, var(--scene-accent) 50%, var(--color-white));
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 60%;
+  height: 100%;
+  fill: none;
+  color: var(--scene-accent);
+  pointer-events: none;
+
+  &__shadow {
+    fill: var(--workbench-shadow);
+    opacity: 0.18;
+  }
+
+  @container (max-width: 765px) {
+    max-width: 220px;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    &__float {
+      animation: float 6.5s ease-in-out infinite;
+    }
+    &__trace {
+      animation: trace 5s linear infinite;
+    }
+    &__scan {
+      animation: scan 10s ease-in-out -5s infinite alternate;
+    }
+    &__meter {
+      animation: level ease-in-out infinite;
+    }
+    &__slider {
+      animation: slide 11s ease-in-out infinite;
+    }
+    &--paused * {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes trace {
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-44px);
+  }
+  to {
+    transform: translateX(44px);
+  }
+}
+
+@keyframes level {
+  0%,
+  100% {
+    transform: scaleY(0.58);
+  }
+  33% {
+    transform: scaleY(1);
+  }
+  58% {
+    transform: scaleY(0.72);
+  }
+  78% {
+    transform: scaleY(0.93);
+  }
+}
+
+@keyframes slide {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(4px);
+  }
+}

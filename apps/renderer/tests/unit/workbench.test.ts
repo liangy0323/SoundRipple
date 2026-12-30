@@ -1,7 +1,9 @@
 import { expect, it } from '@rstest/core';
 import { createSSRApp } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import CreationEntries from '@/components/business/creation-entries/index.vue';
 import NovelCover from '@/components/business/novel-cover/index.vue';
+import { createAppRouter } from '@/router';
 import { dominantColor } from '@/views/drama-workspace/components/drama-hero/cover-color';
 import { renderPage } from './render-page';
 import { previewDramas } from '@/views/component-preview/workbench';
@@ -37,9 +39,28 @@ it('工作台按快捷入口、最近创作和工作室概况分组，新建作�
   const headings = home.matchAll(/<header[^>]*class="page-workspace__section-head"[^>]*>\s*<h2[^>]*>(.*?)<\/h2>/g);
   expect([...headings].map((match) => match[1])).toEqual(['快捷入口', '最近创作', '工作室概况']);
   expect(home.match(/class="creation-entries__item /g)).toHaveLength(3);
-  expect(home).toContain('整本导入');
+  const shortcuts = home.slice(home.indexOf('快捷入口'), home.indexOf('最近创作'));
+  expect([...shortcuts.matchAll(/<strong[^>]*>(.*?)<\/strong>/g)].map((match) => match[1])).toEqual([
+    '新建有声剧',
+    '克隆音色',
+    '试音间',
+  ]);
+  expect(shortcuts).not.toMatch(/整本导入|单集制作|我的音色/);
   expect(home.split('</header>')[0]).not.toContain('<button');
   expect(dramas.split('</header>')[0]).toContain('新建作品');
+});
+
+it('工作台快捷入口可以切回三张静态场景图，作品内入口沿用原图', async () => {
+  const renderEntries = (props = {}) => renderToString(createSSRApp(CreationEntries, props).use(createAppRouter()));
+  const illustrated = await renderEntries({ illustrated: true });
+  expect(illustrated.match(/class="shortcut-art\b/g)).toHaveLength(3);
+  expect(illustrated).not.toContain('<img');
+  const original = await renderEntries();
+  expect(original.match(/<img/g)).toHaveLength(3);
+  expect(original).not.toContain('shortcut-art');
+  const inside = await renderEntries({ illustrated: true, inDrama: true });
+  expect(inside.match(/<img/g)).toHaveLength(2);
+  expect(inside).not.toContain('shortcut-art');
 });
 
 it('新建作品保留三张预设，自定义图片沿用原图内容并传给最近创作', async () => {

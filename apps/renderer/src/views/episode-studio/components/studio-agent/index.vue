@@ -45,7 +45,7 @@
         :disabled="props.busy"
         :placeholder="props.selected ? '例如，改为旁白' : '告诉我想怎样调整这集…'"
         @send="handleSend"
-        @configure="emits('command', '演示说明')"
+        @configure="handleConfigure"
       >
         <template v-if="props.selected" #context>
           <span class="studio-agent__selection"
@@ -61,6 +61,7 @@
 
 <script setup lang="ts">
 import AiPromptBar from '@/components/business/ai-prompt-bar/index.vue';
+import { useSettingsStore } from '@/stores';
 import type { AiPromptModel, EpisodeSession } from '@/types';
 
 /**
@@ -113,6 +114,7 @@ interface Emits {
   close: [];
 }
 const emits = defineEmits<Emits>();
+const settings = useSettingsStore();
 const text = ref('');
 const model = ref('preview');
 const models: AiPromptModel[] = [
@@ -122,6 +124,11 @@ const end = useTemplateRef<HTMLElement>('end');
 const prompts = computed(() =>
   props.source ? ['检查原稿', '开始分析原稿'] : props.selected ? ['改为旁白', '查看归属'] : ['检查台词归属', '查看角色']
 );
+
+const handleConfigure = (): void => {
+  settings.settingsTab = 'models';
+  settings.isSettingsOpen = true;
+};
 
 const handleSend = (value: string): void => {
   if (props.busy) return;

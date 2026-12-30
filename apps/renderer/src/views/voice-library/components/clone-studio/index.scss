@@ -1,7 +1,6 @@
 .clone-studio {
   padding: 8px clamp(22px, 3.5cqw, 48px) 24px;
   &__header,
-  &__header small,
   &__sample,
   footer,
   &__tags,
@@ -18,10 +17,6 @@
     h2 {
       margin: 0;
       font-size: var(--font-size-lg);
-    }
-    small {
-      margin-left: auto;
-      gap: 6px;
     }
   }
   small {
@@ -68,6 +63,21 @@
       }
     }
   }
+  &__progress {
+    display: grid;
+    justify-items: center;
+    gap: 22px;
+    padding: clamp(40px, 8vh, 84px) 24px;
+    text-align: center;
+    background: var(--voice-studio-bg);
+    border-radius: var(--radius-lg);
+    strong {
+      display: block;
+      margin-bottom: 8px;
+      font-size: var(--font-size-lg);
+      overflow-wrap: anywhere;
+    }
+  }
   &__sample,
   &__consent {
     background: var(--voice-studio-bg);
@@ -75,24 +85,7 @@
     border-radius: var(--radius-lg);
   }
   &__sample {
-    svg {
-      color: var(--color-primary);
-      flex: none;
-    }
-    strong {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    small {
-      white-space: nowrap;
-      margin-right: auto;
-    }
-    audio {
-      flex: 0 0 48%;
-      width: 48%;
-      height: 34px;
-    }
+    border: 0;
   }
   &__avatar {
     border: 0;

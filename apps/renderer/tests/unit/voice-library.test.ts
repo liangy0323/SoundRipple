@@ -1,6 +1,6 @@
-import { expect, it } from '@rstest/core';
+import { expect, it, rs } from '@rstest/core';
 import { createPinia } from 'pinia';
-import { createSSRApp, nextTick, shallowRef } from 'vue';
+import { createSSRApp, effectScope, nextTick, shallowRef } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { idleVoiceWave, voiceWavePath } from '@/engine/voice-wave';
 import { renderPage } from './render-page';
@@ -8,8 +8,9 @@ import CloneStudio from '@/views/voice-library/components/clone-studio/index.vue
 import VoiceTrial from '@/views/voice-library/components/voice-trial/index.vue';
 import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
 import { useVoiceLibrary } from '@/views/voice-library/composables/use-voice-library';
-import { getVoiceFilterOptions } from '@/composables';
+import { getVoiceFilterOptions, useVoiceRegistrations } from '@/composables';
 import { useStudioStore } from '@/stores';
+import type { CloneSummary, CloneCommand } from '@soundripple/shared';
 import type { Voice } from '@/types';
 
 const system: Voice = {
@@ -79,6 +80,14 @@ it('选音筛选只展示实际标签，兼容火山和本地写法，保留新�
   expect(library.rows.value).toHaveLength(4);
 });
 
+it('已同步音色按目录标签筛选，搜索支持官方 VoiceType', () => {
+  const library = useVoiceLibrary(shallowRef([{ ...system, id: 'ark:zh_demo', age: '新标签', gender: '女' }, clone]));
+  expect(library.ageOptions.value.map((item) => item.value)).toEqual(['all', '新标签']);
+  expect(library.genderOptions.value.map((item) => item.value)).toEqual(['all', '女']);
+  library.keyword.value = 'ZH_demo';
+  expect(library.rows.value.map((item) => item.id)).toEqual(['ark:zh_demo']);
+});
+
 it('年龄、性别与描述联合筛选，切换页签时重置并保留原始计数', async () => {
   const library = useVoiceLibrary(shallowRef([system, clone, { ...system, id: 's2', gender: '男声' }]));
   library.age.value = '青年';
@@ -102,7 +111,7 @@ it('同名音色按标识编辑，保留其他演示条目和系统音色', () =
 });
 
 it('克隆默认从麦克风预检开始，不能跳过采集直接入库', async () => {
-  const html = await renderToString(createSSRApp(CloneStudio));
+  const html = await renderToString(createSSRApp(CloneStudio).use(createPinia()));
   expect(html).toContain('麦克风录制');
   expect(html).toContain('上传音频');
   expect(html).toContain('检测麦克风');
@@ -112,9 +121,97 @@ it('克隆默认从麦克风预检开始，不能跳过采集直接入库', asyn
   expect(html).not.toContain('仅试音一次');
 });
 
-it('试听验收初始不可保存，保留重新采集入口', async () => {
-  const html = await renderToString(createSSRApp(VoiceTrial, { name: '店主', playingOriginal: false }));
+it('试听台词默认填好，生成前只显示生成入口', async () => {
+  const html = await renderToString(createSSRApp(VoiceTrial));
   expect(html).toContain('重新采集');
-  const save = html.match(/<button[^>]*>.*?<\/button>/gs)?.find((button) => button.includes('保存音色'));
-  expect(save).toContain('disabled');
+  expect(html).toContain('你把表留在这里');
+  expect(html).not.toContain('保存音色');
+  const generate = html.match(/<button[^>]*>.*?<\/button>/gs)?.find((button) => button.includes('生成试听'));
+  expect(generate).toBeDefined();
+  expect(generate).not.toContain('disabled');
+});
+
+const processing: CloneSummary = {
+  ...clone,
+  stage: 'processing',
+  sameAccount: true,
+  busy: false,
+  references: [],
+  available: false,
+  line: '',
+};
+
+it('保存回执丢失只回查本地状态，区分待保存与已保存，不重放付费操作', async () => {
+  const calls: string[] = [];
+  const trial: CloneSummary = { ...processing, stage: 'trial', line: '测试台词' };
+  const request = async (command: CloneCommand) => {
+    calls.push(command.action);
+    if (command.action !== 'list') throw new Error('IPC interrupted');
+    return { items: [{ ...trial }] };
+  };
+  const controls = { setCloseGuard: rs.fn(), onCloseRequested: () => rs.fn() };
+  rs.stubGlobal('window', { electronAPI: { voices: { clone: request }, window: controls } });
+  try {
+    const studio = useStudioStore(createPinia());
+    const accept: CloneCommand = { action: 'accept', id: trial.id, line: trial.line, confirmed: true };
+    expect((await studio.cloneAction(accept)).error).toContain('试听已保留');
+    expect(studio.availableVoices.has(trial.id)).toBe(false);
+    trial.stage = 'saved';
+    trial.available = true;
+    const saved = await studio.cloneAction(accept);
+    expect(saved.error).toBeUndefined();
+    expect(saved.id).toBe(trial.id);
+    expect(studio.availableVoices.has(trial.id)).toBe(true);
+    expect(calls).toEqual(['accept', 'list', 'accept', 'list']);
+    studio.$dispose();
+  } finally {
+    rs.unstubAllGlobals();
+  }
+});
+
+it('注册停留在创建音色，正常等待时不提供手动核对或重新上传入口', async () => {
+  const app = createSSRApp(CloneStudio, { voice: { ...clone, clone: processing } });
+  const html = await renderToString(app.use(createPinia()));
+  expect(html.match(/<li[^>]*aria-current="step"[^>]*>.*?<\/li>/s)?.[0]).toContain('创建音色');
+  expect(html).toContain('正在注册');
+  expect(html).toContain('后台继续');
+  expect(html).not.toContain('核对注册状态');
+  expect(html).not.toContain('放弃并重采');
+});
+
+it('长时间注册持续自动查询，连续三次失败才暂停，重试就绪后停止', async () => {
+  rs.useFakeTimers();
+  const scope = effectScope();
+  try {
+    const voices = shallowRef<readonly Voice[]>([{ ...clone, clone: processing }]);
+    const calls: CloneCommand[] = [];
+    let error = '';
+    let item = processing;
+    const registration = scope.run(() =>
+      useVoiceRegistrations(voices, async (command) => {
+        calls.push(command);
+        voices.value = [{ ...clone, clone: item }];
+        return { items: [item], error };
+      })
+    )!;
+    await rs.advanceTimersByTimeAsync(120000);
+    const count = calls.length;
+    expect(count).toBeGreaterThan(12);
+    error = '网络中断';
+    await rs.advanceTimersByTimeAsync(30000);
+    expect(registration.registrationIssues.size).toBe(0);
+    await rs.advanceTimersByTimeAsync(60000);
+    expect(calls).toHaveLength(count + 3);
+    expect(calls.every((c) => c.action === 'check' && c.automatic && c.id === processing.id)).toBe(true);
+    expect(registration.registrationIssues.get(processing.id)).toBe(error);
+    error = '';
+    item = { ...processing, stage: 'ready' };
+    await registration.cloneAction({ action: 'check', id: item.id });
+    await rs.advanceTimersByTimeAsync(30000);
+    expect(calls).toHaveLength(count + 4);
+    expect(registration.registrationIssues.size).toBe(0);
+  } finally {
+    scope.stop();
+    rs.useRealTimers();
+  }
 });

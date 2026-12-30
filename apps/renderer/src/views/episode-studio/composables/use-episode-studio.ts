@@ -12,7 +12,7 @@ export const useEpisodeStudio = (props: { drama: Drama; episode: DramaEpisode })
   const selected = ref<number[]>([]);
   const jobs = useStudioTasksStore();
   const task = computed(() => jobs.activeFor(props.drama.id, props.episode.id));
-  const busy = computed(() => task.value?.progress);
+  const busy = computed(() => task.value?.progress ?? (studio.submitting ? 0 : undefined));
   const confirming = ref(false);
   const speakers = computed(() => studioSpeakers(props.drama));
   const issues = computed(() => session.lines.filter((line) => line.issue || !line.speaker).length);
@@ -30,8 +30,7 @@ export const useEpisodeStudio = (props: { drama: Drama; episode: DramaEpisode })
   const handleScript = (script: string): void => {
     if (session.stage !== 'source' || busy.value !== undefined) return;
     const { drama, episode } = props;
-    const episodes = drama.episodes.map((row) => (row.id === episode.id ? { ...row, script } : row));
-    studio.updateDrama({ ...drama, episodes, latestId: episode.id, edited: '刚刚编辑' });
+    studio.editScript(drama, episode, script);
   };
 
   const handleCancel = (): void => {
@@ -67,7 +66,7 @@ export const useEpisodeStudio = (props: { drama: Drama; episode: DramaEpisode })
     if (session.stage === 'source') {
       const script = props.episode.script;
       if (!script?.trim()) return;
-      studio.startTask(props.drama, props.episode);
+      void studio.startTask(props.drama, props.episode);
       return;
     }
     if (missing.value.length) {
@@ -90,15 +89,13 @@ export const useEpisodeStudio = (props: { drama: Drama; episode: DramaEpisode })
     if (session.stage !== 'produce' || !session.lines.length) return;
     if (issues.value || missing.value.length || session.voiceSnapshot !== voiceSnapshot(session.lines, speakers.value))
       return;
-    studio.startTask(props.drama, props.episode);
+    void studio.startTask(props.drama, props.episode);
   };
 
   /**
    * 仅执行明确的选区改派或撤销，其他输入不会伪造模型结果。
    */
   const respond = (value: string): string => {
-    if (value === '演示说明')
-      return '当前为本地交互预览。可检查原稿、查看角色、检查台词归属，或勾选台词后发送“改为旁白”。';
     if (session.stage === 'source') {
       if (!props.episode.script?.trim()) return '请先在左侧填写本集原稿。';
       if (value === '开始分析原稿') {

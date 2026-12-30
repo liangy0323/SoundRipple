@@ -18,6 +18,10 @@
             <span v-if="excerpt" class="episode-list__excerpt">{{ excerpt }}</span>
           </span>
           <span v-if="task?.status === 'queued'" class="episode-list__state">排队中</span>
+          <span v-else-if="task?.status === 'failed' || task?.status === 'blocked'" class="episode-list__state"
+            >需处理</span
+          >
+          <span v-else-if="task?.status === 'stopping'" class="episode-list__state">停止中</span>
           <span v-else-if="task" class="episode-list__progress" :data-paused="task.status === 'paused'">
             {{ task.status === 'paused' ? '已暂停' : '制作中' }} · {{ task.progress }}%
             <progress :value="task.progress" max="100" :aria-label="episode.episodeTitle"></progress>

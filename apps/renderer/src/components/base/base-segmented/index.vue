@@ -14,10 +14,10 @@
   </div>
 </template>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends string">
 import type { ControlOption } from '@/types';
 
-const value = defineModel<string>({ required: true });
+const value = defineModel<T>({ required: true });
 
 /**
  * 互斥选项组。原生单选按钮保证方向键可切换，Tab 只停在选中项。
@@ -26,7 +26,7 @@ interface Props {
   /**
    * 可选项的稳定值和标签。
    */
-  options: readonly ControlOption[];
+  options: readonly (ControlOption & { value: T })[];
   /**
    * 同时禁用整组。
    */

@@ -76,18 +76,6 @@
     padding: 3px;
   }
 
-  @media (max-height: 780px) {
-    &--with-cover {
-      --manuscript-height: 154px;
-      --manuscript-art-width: 70px;
-      gap: 7px;
-    }
-
-    &--with-cover &__covers {
-      grid-template-columns: repeat(4, minmax(0, 76px));
-    }
-  }
-
   &__upload,
   &__replace {
     display: flex;

@@ -1,5 +1,5 @@
-import { BrowserWindow, screen } from 'electron';
-import { IPC_CHANNELS, THEME_BACKGROUND_COLORS } from '@soundripple/shared';
+import { BrowserWindow, screen, shell } from 'electron';
+import { IPC_CHANNELS, SPEECH_SETUP_LINKS, THEME_BACKGROUND_COLORS } from '@soundripple/shared';
 import type { WindowState } from '@soundripple/shared';
 
 import { observeDevWindow } from '@/infrastructure/logging';
@@ -78,13 +78,35 @@ const createMainWindow = (): void => {
   }
 
   // 工作台的 Preload 仅服务当前窗口，拦截网页发起的新窗口、离开工作台的导航与非白名单设备权限。
-  win.webContents.session.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(permission === 'clipboard-sanitized-write');
+  // 仅主窗口顶层页面申请纯音频输入。屏幕捕获、摄像头及嵌入页面均不放行。
+  const trusted = (contents: Electron.WebContents | null): boolean =>
+    contents === win.webContents && !win.isDestroyed() && isTrustedRendererUrl(win.webContents.getURL());
+  win.webContents.session.setPermissionRequestHandler((contents, permission, callback, details) => {
+    callback(
+      trusted(contents) &&
+        (permission === 'clipboard-sanitized-write' ||
+          (permission === 'media' &&
+            details.isMainFrame &&
+            isTrustedRendererUrl(details.requestingUrl) &&
+            'mediaTypes' in details &&
+            details.mediaTypes?.length === 1 &&
+            details.mediaTypes[0] === 'audio'))
+    );
   });
-  win.webContents.session.setPermissionCheckHandler((_webContents, permission) => {
-    return permission === 'clipboard-sanitized-write';
+  win.webContents.session.setPermissionCheckHandler(
+    (contents, permission, _origin, details) =>
+      trusted(contents) &&
+      (permission === 'clipboard-sanitized-write' ||
+        (permission === 'media' && details.isMainFrame && details.mediaType === 'audio'))
+  );
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (
+      isTrustedRendererUrl(win.webContents.getURL()) &&
+      Object.values(SPEECH_SETUP_LINKS).some((link) => link === url)
+    )
+      void shell.openExternal(url).catch(() => undefined);
+    return { action: 'deny' };
   });
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => {
     if (!isTrustedRendererUrl(event.url)) event.preventDefault();
   });

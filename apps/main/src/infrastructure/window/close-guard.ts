@@ -1,10 +1,23 @@
-import { dialog } from 'electron';
+import { app, dialog } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { IPC_CHANNELS } from '@soundripple/shared';
 import type { WindowCloseGuardReason } from '@soundripple/shared';
 
 import type { WindowCloseGuardState } from '@/types';
 import { buildNativeCloseGuardCopy, resolveWindowCloseGuard } from '@/utils';
+
+let queueBusy = false;
+let quitting = false;
+app.on('before-quit', () => {
+  quitting = true;
+});
+
+/**
+ * 忙碌状态以主进程已提交的本地任务为准。
+ */
+export const setQueueBusy = (busy: boolean): void => {
+  queueBusy = busy;
+};
 
 const closeGuards = new WeakMap<BrowserWindow, WindowCloseGuardState>();
 
@@ -99,6 +112,25 @@ export const attachCloseGuard = (win: BrowserWindow, onAllowed: () => void): voi
           guard.isNativePromptOpen = false;
         });
       return;
+    }
+    if (queueBusy && (process.platform !== 'darwin' || quitting)) {
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'question',
+        title: '后台任务仍在运行',
+        message: '还有本地任务未完成',
+        detail: '退出时保存进度，下次打开应用后自动继续。手动暂停的任务仍保持暂停。',
+        buttons: ['最小化并继续', '保存进度并退出', '返回'],
+        defaultId: 0,
+        cancelId: 2,
+        noLink: true,
+      });
+      if (choice !== 1) {
+        event.preventDefault();
+        quitting = false;
+        guard.canCloseWhileBusy = false;
+        if (choice === 0) win.minimize();
+        return;
+      }
     }
     onAllowed();
   });

@@ -1,3 +1,4 @@
+import type { StudioTask } from '@soundripple/shared';
 import type { ComputedRef, Ref } from 'vue';
 
 /**
@@ -6,9 +7,21 @@ import type { ComputedRef, Ref } from 'vue';
 export type StudioStage = 'source' | 'cast' | 'review' | 'produce' | 'done';
 
 /**
- * 当前窗口内的单集演示任务，进度和控制由任务中心与制作台共用。
+ * 桌面任务具有持久标识，开发样例只在当前窗口演示。
  */
 export interface EpisodeTask {
+  /**
+   * 主进程任务标识。
+   */
+  id?: string;
+  /**
+   * 当前轮次。
+   */
+  run?: number;
+  /**
+   * 失败或停止原因。
+   */
+  reason?: string;
   /**
    * 所属作品。
    */
@@ -24,7 +37,7 @@ export interface EpisodeTask {
   /**
    * 暂停时保留进度。
    */
-  status: 'queued' | 'running' | 'paused' | 'done';
+  status: StudioTask['status'];
   /**
    * 本地演示进度，范围为 0 至 100。
    */

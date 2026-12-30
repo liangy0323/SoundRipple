@@ -1,8 +1,14 @@
 <template>
-  <dialog ref="dialogRef" class="base-dialog" :aria-labelledby="titleId" closedby="any" @close="handleClose">
+  <dialog
+    ref="dialogRef"
+    class="base-dialog"
+    :aria-labelledby="titleId"
+    :closedby="props.busy ? 'none' : 'any'"
+    @close="handleClose"
+  >
     <header class="base-dialog__head">
       <h2 :id="titleId" class="base-dialog__title">{{ props.title }}</h2>
-      <base-button icon="X" variant="icon" aria-label="关闭对话框" @click="isOpen = false" />
+      <base-button v-if="!props.busy" icon="X" variant="icon" aria-label="关闭对话框" @click="isOpen = false" />
     </header>
     <div class="base-dialog__body"><slot /></div>
     <footer v-if="$slots.footer" class="base-dialog__footer"><slot name="footer" /></footer>
@@ -20,6 +26,10 @@ interface Props {
    * 可见标题同时作为对话框的无障碍名称。
    */
   title: string;
+  /**
+   * 提交中禁止意外关闭。
+   */
+  busy?: boolean;
 }
 
 const props = defineProps<Props>();

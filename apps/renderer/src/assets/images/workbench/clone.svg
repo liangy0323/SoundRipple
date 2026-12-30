@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="360" viewBox="0 0 720 360" fill="none" stroke-linecap="round">
+  <defs>
+    <linearGradient id="crest" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="418" y2="0">
+      <stop stop-color="#40aeed"/>
+      <stop offset=".25" stop-color="#00aec9"/>
+      <stop offset=".58" stop-color="#00c6dd"/>
+      <stop offset=".82" stop-color="#0099ce"/>
+      <stop offset="1" stop-color="#3aaeed" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="wave" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="420" y2="0">
+      <stop stop-color="#0487c0"/>
+      <stop offset=".22" stop-color="#005785"/>
+      <stop offset=".5" stop-color="#00a8c9"/>
+      <stop offset=".71" stop-color="#02b6e1"/>
+      <stop offset="1" stop-color="#248de5" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="mist" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="384" y2="0">
+      <stop stop-color="#0091bc"/>
+      <stop offset=".42" stop-color="#00c4e0"/>
+      <stop offset="1" stop-color="#5aaaff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <g stroke="url(#crest)" stroke-dasharray="0 10">
+    <path d="M-12 28C36 50 48 173 138 169 233 165 256 -67 425 60" stroke-width="1.8" opacity="0.28" stroke-dashoffset="0.0"/>
+    <path d="M-12 42C40 67 51 181 140 164 235 146 260 -62 425 60" stroke-width="2.1" opacity="0.40" stroke-dashoffset="1.6"/>
+    <path d="M-12 55C43 84 55 189 142 159 237 127 265 -57 424 61" stroke-width="2.4" opacity="0.51" stroke-dashoffset="3.3"/>
+    <path d="M-12 69C47 100 58 196 145 155 239 109 269 -51 424 61" stroke-width="2.8" opacity="0.63" stroke-dashoffset="4.9"/>
+    <path d="M-12 82C50 117 62 204 147 150 241 90 274 -46 423 62" stroke-width="3.1" opacity="0.74" stroke-dashoffset="6.6"/>
+    <path d="M-12 96C54 134 65 212 149 145 243 71 278 -41 423 62" stroke-width="3.4" opacity="0.86" stroke-dashoffset="8.3"/>
+    <path d="M-12 107C56 150 72 205 153 140 246 66 283 -35 424 63" stroke-width="3.5" opacity="0.87" stroke-dashoffset="9.9"/>
+    <path d="M-12 118C58 166 80 197 157 135 249 61 288 -29 424 64" stroke-width="3.7" opacity="0.88" stroke-dashoffset="1.6"/>
+    <path d="M-12 129C60 182 87 190 161 130 252 56 294 -23 425 66" stroke-width="3.8" opacity="0.89" stroke-dashoffset="3.2"/>
+    <path d="M-12 139C62 198 94 183 164 125 255 50 299 -17 426 67" stroke-width="4.0" opacity="0.89" stroke-dashoffset="4.9"/>
+    <path d="M-12 150C64 214 102 175 168 120 258 45 304 -11 426 68" stroke-width="4.2" opacity="0.90" stroke-dashoffset="6.5"/>
+    <path d="M-12 161C66 230 109 168 172 115 261 40 309 -5 427 69" stroke-width="4.3" opacity="0.91" stroke-dashoffset="8.1"/>
+    <path d="M-12 174C67 234 110 164 178 111 265 42 315 1 428 73" stroke-width="3.7" opacity="0.77" stroke-dashoffset="9.8"/>
+    <path d="M-12 188C68 238 111 160 184 108 270 44 321 6 429 76" stroke-width="3.2" opacity="0.62" stroke-dashoffset="1.4"/>
+    <path d="M-12 201C69 241 113 155 189 104 274 45 327 12 429 80" stroke-width="2.6" opacity="0.48" stroke-dashoffset="3.1"/>
+    <path d="M-12 215C70 245 114 151 195 101 279 47 333 17 430 83" stroke-width="2.1" opacity="0.33" stroke-dashoffset="4.7"/>
+  </g>
+  <g stroke="url(#mist)" stroke-dasharray="0 13">
+    <path d="M-12 404C107 393 187 122 259 182 311 225 370 274 431 264" stroke-width="1.6" opacity="0.18" stroke-dashoffset="0.0"/>
+    <path d="M-12 394C109 382 183 121 258 176 312 216 364 273 431 260" stroke-width="2.0" opacity="0.23" stroke-dashoffset="1.6"/>
+    <path d="M-12 384C111 371 180 120 257 171 313 207 359 271 430 257" stroke-width="2.4" opacity="0.29" stroke-dashoffset="3.3"/>
+    <path d="M-12 374C113 360 176 119 256 165 314 198 353 270 430 253" stroke-width="2.8" opacity="0.34" stroke-dashoffset="4.9"/>
+    <path d="M-12 364C116 349 172 119 254 159 315 188 347 269 430 249" stroke-width="3.3" opacity="0.39" stroke-dashoffset="6.6"/>
+    <path d="M-12 354C118 338 168 118 253 153 316 179 341 268 430 245" stroke-width="3.7" opacity="0.44" stroke-dashoffset="8.3"/>
+    <path d="M-12 344C120 327 165 117 252 148 317 170 336 266 429 242" stroke-width="4.1" opacity="0.50" stroke-dashoffset="9.9"/>
+    <path d="M-12 334C122 316 161 116 251 142 318 161 330 265 429 238" stroke-width="4.5" opacity="0.55" stroke-dashoffset="11.6"/>
+    <path d="M-12 319C122 303 164 117 254 137 321 152 337 249 429 232" stroke-width="4.6" opacity="0.61" stroke-dashoffset="0.2"/>
+    <path d="M-12 305C122 289 166 118 258 132 324 142 344 232 428 225" stroke-width="4.7" opacity="0.68" stroke-dashoffset="1.9"/>
+    <path d="M-12 290C122 276 169 119 261 127 327 133 351 216 428 219" stroke-width="4.8" opacity="0.74" stroke-dashoffset="3.5"/>
+    <path d="M-12 275C122 263 172 119 264 121 330 123 358 199 428 212" stroke-width="5.0" opacity="0.80" stroke-dashoffset="5.1"/>
+    <path d="M-12 261C122 249 174 120 268 116 333 114 365 183 427 206" stroke-width="5.1" opacity="0.87" stroke-dashoffset="6.8"/>
+  </g>
+  <g stroke="url(#wave)" stroke-dasharray="0 11.5">
+    <path d="M-12 130C46 140 90 244 176 185 243 139 260 32 424 160" stroke-width="1.9" opacity="0.38" stroke-dashoffset="0.0"/>
+    <path d="M-12 147C53 160 100 235 182 177 249 129 275 43 424 161" stroke-width="2.5" opacity="0.48" stroke-dashoffset="1.6"/>
+    <path d="M-12 164C59 180 109 226 188 168 255 119 290 54 424 163" stroke-width="3.2" opacity="0.59" stroke-dashoffset="3.3"/>
+    <path d="M-12 181C66 200 119 217 195 160 262 109 305 66 424 164" stroke-width="3.8" opacity="0.69" stroke-dashoffset="4.9"/>
+    <path d="M-12 198C73 219 129 207 201 152 268 99 320 77 424 165" stroke-width="4.5" opacity="0.79" stroke-dashoffset="6.6"/>
+    <path d="M-12 215C79 239 138 198 207 143 274 89 335 88 424 167" stroke-width="5.2" opacity="0.90" stroke-dashoffset="8.3"/>
+    <path d="M-12 232C86 259 148 189 213 135 280 79 350 99 424 168" stroke-width="5.8" opacity="1.00" stroke-dashoffset="9.9"/>
+    <path d="M-12 242C84 260 147 183 216 132 283 81 350 105 425 169" stroke-width="5.9" opacity="1.00" stroke-dashoffset="0.1"/>
+    <path d="M-12 252C81 260 145 177 218 130 286 83 351 112 425 170" stroke-width="5.9" opacity="0.99" stroke-dashoffset="1.7"/>
+    <path d="M-12 262C79 261 144 171 221 127 289 85 351 118 426 171" stroke-width="6.0" opacity="0.99" stroke-dashoffset="3.4"/>
+    <path d="M-12 272C77 261 143 166 224 124 293 86 352 125 427 171" stroke-width="6.1" opacity="0.99" stroke-dashoffset="5.0"/>
+    <path d="M-12 282C75 262 142 160 227 121 296 88 352 131 428 172" stroke-width="6.2" opacity="0.99" stroke-dashoffset="6.6"/>
+    <path d="M-12 292C72 262 140 154 229 119 299 90 353 138 428 173" stroke-width="6.2" opacity="0.98" stroke-dashoffset="8.3"/>
+    <path d="M-12 302C70 263 139 148 232 116 302 92 353 144 429 174" stroke-width="6.3" opacity="0.98" stroke-dashoffset="9.9"/>
+    <path d="M-12 314C72 264 137 146 232 116 303 93 352 148 428 178" stroke-width="5.5" opacity="0.84" stroke-dashoffset="0.1"/>
+    <path d="M-12 325C73 265 134 143 232 115 304 94 351 153 427 182" stroke-width="4.7" opacity="0.70" stroke-dashoffset="1.7"/>
+    <path d="M-12 337C75 266 132 141 232 115 305 96 350 157 427 186" stroke-width="4.0" opacity="0.55" stroke-dashoffset="3.4"/>
+    <path d="M-12 349C76 267 129 139 231 115 306 97 349 161 426 190" stroke-width="3.2" opacity="0.41" stroke-dashoffset="5.0"/>
+    <path d="M-12 360C78 268 127 136 231 114 307 98 348 166 425 194" stroke-width="2.4" opacity="0.27" stroke-dashoffset="6.7"/>
+  </g>
+</svg>

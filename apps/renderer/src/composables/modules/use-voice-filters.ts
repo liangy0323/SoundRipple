@@ -39,7 +39,7 @@ export const useVoiceFilters = (
       (voice) =>
         (age.value === 'all' || voice.age.trim() === age.value) &&
         (selectedGender === 'all' || voiceGender(voice.gender) === selectedGender) &&
-        (!query || (voice.name + ' ' + voice.style).toLowerCase().includes(query))
+        (!query || [voice.name, voice.style, voice.id].join(' ').toLowerCase().includes(query))
     );
   });
 

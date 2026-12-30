@@ -1,5 +1,13 @@
 .base-select {
   justify-content: space-between;
+  &--filter:focus-within {
+    box-shadow: none;
+    border-color: transparent;
+  }
+  &--filter:focus-visible {
+    outline: 1px solid var(--focus-ring-color);
+    outline-offset: -1px;
+  }
   &:has(option:checked[value='']) {
     color: var(--text-muted);
   }
