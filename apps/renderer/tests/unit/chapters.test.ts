@@ -1,9 +1,10 @@
 import { expect, it } from '@rstest/core';
 import { createPinia } from 'pinia';
-import { createSSRApp } from 'vue';
+import { createSSRApp, nextTick } from 'vue';
+import { decodeManuscript } from '@/components/business/work-dialog/manuscript-upload/read-text';
 import { createAppRouter } from '@/router';
 import { useStudioStore } from '@/stores';
-import { confirmChapters, detectHeadings, dramaCommand, readChapters } from '@/utils';
+import { confirmChapters, detectHeadings, dramaCommand, paginateManuscript, readChapters } from '@/utils';
 import { useChapterReview } from '@/views/chapter-review/composables/use-chapter-review';
 import type { BookManuscript, Drama } from '@/types';
 import { renderPage } from './render-page';
@@ -23,6 +24,63 @@ const drama = (book: BookManuscript): Drama => ({
   episodes: [],
   characters: [],
   manuscript: book,
+});
+
+it('优先读取 UTF-8 并去掉签名，兼容 GBK 和 GB18030 四字节字符，保留缩进和换行', () => {
+  const text = '第一章\r\n　你好😀';
+  for (const prefix of ['', '\uFEFF']) {
+    expect(decodeManuscript(new TextEncoder().encode(prefix + text))).toBe(text);
+  }
+  const gbk = [0xb5, 0xda, 0xd2, 0xbb, 0xd5, 0xc2, 13, 10, 0xa1, 0xa1, 0xc4, 0xe3, 0xba, 0xc3];
+  expect(decodeManuscript(new Uint8Array(gbk))).toBe('第一章\r\n　你好');
+  expect(decodeManuscript(new Uint8Array([...gbk, 0x94, 0x39, 0xfc, 0x36]))).toBe(text);
+});
+
+it('拒绝截断编码、签名与正文不符的文件、含空字节或连续替换符的原稿', () => {
+  for (const bytes of [[0x81], [0xef, 0xbb, 0xbf, 0xc4, 0xe3], [0xff, 0xfe, 0x41, 0], [65, 0, 66]]) {
+    expect(decodeManuscript(new Uint8Array(bytes))).toBeUndefined();
+  }
+  expect(decodeManuscript(new TextEncoder().encode('正文\uFFFD\uFFFD\uFFFD'))).toBeUndefined();
+});
+
+it('长段分页不拆分换行和代理对，优先保留整行，拼回后与原稿完全相同', () => {
+  for (const separator of ['\r\n', '😀']) {
+    const text = '长'.repeat(5999) + separator + '句'.repeat(12500);
+    const pages = paginateManuscript(text);
+    expect(pages[1].startsWith(separator)).toBe(true);
+    expect(pages.every((page) => page.length > 0 && page.length <= 6000)).toBe(true);
+    expect(pages.join('')).toBe(text);
+  }
+  const line = '行'.repeat(5600) + '\r\n';
+  expect(paginateManuscript(line + '次'.repeat(500))[0]).toBe(line);
+});
+
+it('未分章和超长章节都只渲染当前页，切换全文与章节后回到第一页', async () => {
+  const body = '正文。'.repeat(5000) + '末页标记';
+  const item = drama(manuscript('第一章\n' + body + '\n第二章\n尾章。'));
+  const path = '/drama/sample/chapters';
+  for (const sample of [drama(manuscript(body)), item]) {
+    const html = await renderPage(path, [sample]);
+    expect(html).toContain('下一页');
+    expect(html).not.toContain('末页标记');
+  }
+  const pinia = createPinia();
+  const router = createAppRouter();
+  const app = createSSRApp({}).use(pinia).use(router);
+  useStudioStore(pinia).dramas = [item];
+  await router.push(path);
+  const review = app.runWithContext(useChapterReview);
+  review.page.value = 2;
+  review.fullText.value = true;
+  await nextTick();
+  expect(review.page.value).toBe(1);
+  expect(review.pages.value.join('')).toBe(item.manuscript?.text);
+  review.page.value = 3;
+  review.handleSelect(review.chapters.value[1].start);
+  await nextTick();
+  expect(review.page.value).toBe(1);
+  expect(review.pages.value).toEqual(['尾章。']);
+  expect(confirmChapters(item)?.episodes[0].script).toBe(body);
 });
 
 it('识别中英文独立章名，保留缩进、原始换行和重名章节的不同位置', () => {

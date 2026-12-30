@@ -1,5 +1,5 @@
 import { useStudioStore } from '@/stores';
-import { confirmChapters, detectHeadings, readChapters } from '@/utils';
+import { confirmChapters, detectHeadings, paginateManuscript, readChapters } from '@/utils';
 import type { ChapterReviewState } from '@/types';
 
 /**
@@ -38,6 +38,21 @@ export const useChapterReview = (): ChapterReviewState => {
   );
   const current = computed(() => chapters.value[position.value]);
   const preview = computed(() => (fullText.value ? undefined : current.value));
+  const page = ref(1);
+  const pages = computed(() => paginateManuscript(preview.value?.script ?? book.value?.text ?? ''));
+
+  watch([book, preview], () => {
+    page.value = 1;
+  });
+
+  const handlePageChange = (event: Event): void => {
+    const input = event.currentTarget;
+    if (!(input instanceof HTMLInputElement)) return;
+    const target = input.valueAsNumber;
+    if (Number.isInteger(target)) page.value = Math.max(1, Math.min(target, pages.value.length));
+    input.value = String(page.value);
+  };
+
   const firstEmpty = computed(() => chapters.value.find(({ count }) => !count));
   const prefix = computed(() => book.value?.text.slice(0, book.value.headings[0]).trim());
   const text = computed(() => book.value?.text);
@@ -124,6 +139,9 @@ export const useChapterReview = (): ChapterReviewState => {
     position,
     current,
     preview,
+    page,
+    pages,
+    handlePageChange,
     firstEmpty,
     prefix,
     total,

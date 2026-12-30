@@ -75,6 +75,7 @@
 import type { BookManuscript } from '@/types';
 import { detectHeadings } from '@/utils';
 import { readDocx } from './read-docx';
+import { decodeManuscript } from './read-text';
 
 const script = defineModel<string>({ required: true });
 
@@ -144,9 +145,16 @@ const handleFiles = async (files?: FileList | null): Promise<void> => {
   file.value = next;
   try {
     const { text: content, outline } =
-      extension === '.docx' ? await readDocx(next) : { text: await next.text(), outline: undefined };
+      extension === '.docx'
+        ? await readDocx(next)
+        : { text: decodeManuscript(new Uint8Array(await next.arrayBuffer())), outline: undefined };
     // 换稿后忽略上一次读取的结果。
     if (file.value !== next) return;
+    if (content === undefined) {
+      error.value = '无法识别原稿编码，请确认正文无乱码并另存为 UTF-8 后重试';
+      file.value = undefined;
+      return;
+    }
     if (!content.trim()) {
       error.value = '原稿为空，请重新选择';
       file.value = undefined;

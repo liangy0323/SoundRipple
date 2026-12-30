@@ -1,6 +1,28 @@
 import type { BookChapter, BookManuscript, Drama } from '@/types';
 import { planManuscript } from '@soundripple/shared';
 
+const PREVIEW_PAGE_SIZE = 6000;
+
+/**
+ * 限制单次排版量。优先在页尾附近换行，超长段落也不拆开 CRLF 或代理对。
+ * 分页仅用于阅读，拼接各页可还原原文，不参与分章和生成剧集。
+ */
+export const paginateManuscript = (text: string): string[] => {
+  const pages: string[] = [];
+  let start = 0;
+  while (text.length - start > PREVIEW_PAGE_SIZE) {
+    let end = start + PREVIEW_PAGE_SIZE;
+    const tail = text.slice(end - 1000, end);
+    const newline = Math.max(tail.lastIndexOf('\n'), tail.lastIndexOf('\r'));
+    if (newline >= 0) end -= tail.length - newline - 1;
+    if ((text[end - 1] === '\r' && text[end] === '\n') || /[\uD800-\uDBFF]/u.test(text[end - 1])) end--;
+    pages.push(text.slice(start, end));
+    start = end;
+  }
+  pages.push(text.slice(start));
+  return pages;
+};
+
 const chapterPattern =
   /^(?:第[ \t\u3000]*[零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾\d０-９]+[ \t\u3000]*[章回話话]|(?:序章|序言|楔子|引子|前言|尾声|终章|后记|番外)(?=$|[\s：:·（(一二三四五六七八九十\d])|chapter\s+(?:\d+|[ivxlcdm]+)\b)/iu;
 // 正常章号允许卷名和标题末标点。仅在独立分隔线之后放宽对错字、漏字章号的识别。

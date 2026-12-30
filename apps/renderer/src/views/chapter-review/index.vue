@@ -86,12 +86,30 @@
             </template>
           </div>
           <div class="page__body">
-            <base-scrollbar :key="preview?.start ?? 'original'">
-              <div class="chapter-reader__text">{{ preview?.script ?? book.text }}</div>
+            <base-scrollbar :key="drama.id + ':' + (preview?.start ?? 'original') + ':' + page">
+              <div class="chapter-reader__text">{{ pages[page - 1] }}</div>
             </base-scrollbar>
           </div>
           <footer class="chapter-reader__footer">
-            <span><base-icon icon="BookOpen" />{{ book.confirmed ? '原稿只读' : '按原著顺序，每章生成一集' }}</span>
+            <nav v-if="pages.length > 1" class="chapter-reader__pages" aria-label="原稿分页">
+              <base-button variant="ghost" size="sm" :disabled="page === 1" @click="page--">上一页</base-button>
+              <input
+                type="number"
+                min="1"
+                :max="pages.length"
+                :value="page"
+                aria-label="跳转到页码"
+                @change="handlePageChange"
+                @keydown.enter.prevent="handlePageChange"
+              />
+              <small>/ {{ pages.length }} 页</small>
+              <base-button variant="ghost" size="sm" :disabled="page === pages.length" @click="page++">
+                下一页
+              </base-button>
+            </nav>
+            <span v-else
+              ><base-icon icon="BookOpen" />{{ book.confirmed ? '原稿只读' : '按原著顺序，每章生成一集' }}</span
+            >
             <template v-if="preview">
               <base-button
                 variant="ghost"
@@ -173,6 +191,9 @@ const {
   position,
   current,
   preview,
+  page,
+  pages,
+  handlePageChange,
   firstEmpty,
   prefix,
   total,

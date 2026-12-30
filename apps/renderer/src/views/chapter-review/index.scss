@@ -212,6 +212,7 @@
   }
 
   &__footer {
+    flex-wrap: wrap;
     padding-top: 14px;
     border-top: var(--border-workspace);
 
@@ -227,6 +228,24 @@
       }
 
       justify-content: center;
+    }
+  }
+
+  &__pages {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-inline: auto;
+
+    input {
+      width: 68px;
+      padding: 4px;
+      color: var(--text-primary);
+      background: var(--bg-floating);
+      border: 1px solid var(--border-control);
+      border-radius: var(--radius-md);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
     }
   }
 }

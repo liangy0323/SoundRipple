@@ -222,6 +222,18 @@ export interface ChapterReviewState {
    */
   preview: ComputedRef<ChapterPreview | undefined>;
   /**
+   * 当前阅读页，从 1 开始。
+   */
+  page: Ref<number>;
+  /**
+   * 当前章节或完整原稿的预览分页。
+   */
+  pages: ComputedRef<string[]>;
+  /**
+   * 校验输入的页码并跳转到有效页。
+   */
+  handlePageChange: (event: Event) => void;
+  /**
    * 第一处缺少正文的标题。
    */
   firstEmpty: ComputedRef<ChapterPreview | undefined>;
