@@ -1,9 +1,10 @@
 import { expect, it, rs } from '@rstest/core';
 import { createPinia } from 'pinia';
-import { createSSRApp, effectScope, nextTick, shallowRef } from 'vue';
+import { createSSRApp, effectScope, h, nextTick, shallowRef } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 import { idleVoiceWave, voiceWavePath } from '@/engine/voice-wave';
 import { renderPage } from './render-page';
+import { findButton, renderer, TestElement } from './voice-test-renderer';
 import CloneStudio from '@/views/voice-library/components/clone-studio/index.vue';
 import VoiceTrial from '@/views/voice-library/components/voice-trial/index.vue';
 import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
@@ -141,6 +142,71 @@ const processing: CloneSummary = {
   line: '',
 };
 
+it('新试听待核账或下载时保留旧试听的保存入口，禁止再次付费', async () => {
+  const media = rs.fn(async () => ({ bytes: new ArrayBuffer(64), type: 'audio/wav' }));
+  rs.stubGlobal('window', { electronAPI: { voices: { media } } });
+  try {
+    for (const stage of ['generating', 'download'] as const) {
+      const record = { ...processing, stage, line: '旧试听台词', pendingLine: '新试听台词' };
+      const html = await renderToString(createSSRApp(VoiceTrial, { record }).use(createPinia()));
+      expect(html).toContain('旧试听台词');
+      expect(html).toContain('新试听台词');
+      expect(html).toContain(stage === 'download' ? '重试下载' : '核对账单');
+      expect(html).toContain('保存上次试听');
+      expect(html).not.toContain('重新生成');
+      const pending = await renderToString(createSSRApp(VoiceTrial, { record: { ...record, pendingLine: undefined } }));
+      expect(pending).not.toContain('保存上次试听');
+      expect(pending).not.toContain('重新生成');
+    }
+    expect(media).toHaveBeenCalledTimes(2);
+    expect(media).toHaveBeenCalledWith(processing.id, 'sample');
+  } finally {
+    rs.unstubAllGlobals();
+  }
+});
+
+it('同句重新生成后播放器释放旧音频，保存按钮传回新试听版本', async () => {
+  const record = shallowRef<CloneSummary>({ ...processing, stage: 'trial', line: '相同台词' });
+  const media = async () => ({
+    type: 'audio/wav',
+    bytes: new TextEncoder().encode(record.value.trialRevision ? 'second' : 'first').buffer,
+  });
+  const controls = { setCloseGuard: rs.fn(), onCloseRequested: () => rs.fn() };
+  rs.stubGlobal('window', { electronAPI: { voices: { media }, window: controls } });
+  rs.stubGlobal('document', new EventTarget());
+  rs.stubGlobal('cancelAnimationFrame', rs.fn());
+  const create = rs.spyOn(URL, 'createObjectURL');
+  const revoke = rs.spyOn(URL, 'revokeObjectURL');
+  const onSave = rs.fn();
+  const root = new TestElement('root');
+  const app = renderer.createApp(() => h(VoiceTrial, { record: record.value, onSave })).use(createPinia());
+  try {
+    app.mount(root);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await (create.mock.calls[0][0] as Blob).text()).toBe('first');
+    record.value = { ...record.value, trialRevision: 2 };
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(revoke).toHaveBeenCalledWith(create.mock.results[0].value);
+    expect(await (create.mock.calls[1][0] as Blob).text()).toBe('second');
+    findButton(root, '保存音色')?.onClick?.();
+    expect(onSave).toHaveBeenCalledWith('相同台词', 2);
+  } finally {
+    app.unmount();
+    rs.restoreAllMocks();
+    rs.unstubAllGlobals();
+  }
+});
+
+it('保存旧试听后仍可在编辑音色中核账', async () => {
+  const record: CloneSummary = { ...processing, stage: 'saved', line: '旧试听台词', pendingLine: '新试听台词' };
+  const html = await renderToString(
+    createSSRApp(CloneStudio, { voice: { ...clone, clone: record } }).use(createPinia())
+  );
+  expect(html).toContain('新试听台词');
+  expect(html).toContain('已核对账单');
+  expect(html).not.toContain('生成试听');
+});
+
 it('保存回执丢失只回查本地状态，区分待保存与已保存，不重放付费操作', async () => {
   const calls: string[] = [];
   const trial: CloneSummary = { ...processing, stage: 'trial', line: '测试台词' };
@@ -177,6 +243,30 @@ it('注册停留在创建音色，正常等待时不提供手动核对或重新�
   expect(html).toContain('后台继续');
   expect(html).not.toContain('核对注册状态');
   expect(html).not.toContain('放弃并重采');
+});
+
+it('macOS 重开窗口时只读回查尚未完成的试听，落盘后停止，不重复请求生成', async () => {
+  rs.useFakeTimers();
+  const scope = effectScope();
+  try {
+    const current: CloneSummary = { ...processing, busy: true, stage: 'generating' };
+    const voices = shallowRef<readonly Voice[]>([{ ...clone, clone: current }]);
+    const calls: CloneCommand[] = [];
+    scope.run(() =>
+      useVoiceRegistrations(voices, async (command) => {
+        calls.push(command);
+        const next: CloneSummary = calls.length === 1 ? current : { ...current, busy: false, stage: 'trial' };
+        voices.value = [{ ...clone, clone: next }];
+        return { items: [next] };
+      })
+    );
+    await rs.advanceTimersByTimeAsync(30000);
+    expect(calls).toEqual([{ action: 'list' }, { action: 'list' }]);
+    expect(voices.value[0].clone?.stage).toBe('trial');
+  } finally {
+    scope.stop();
+    rs.useRealTimers();
+  }
 });
 
 it('长时间注册持续自动查询，连续三次失败才暂停，重试就绪后停止', async () => {

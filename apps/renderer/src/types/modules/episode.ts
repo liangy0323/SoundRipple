@@ -15,6 +15,10 @@ export interface EpisodeTask {
    */
   id?: string;
   /**
+   * 桌面任务绑定的原稿版本。开发样例不读取本地分析结果。
+   */
+  sourceRev?: number;
+  /**
    * 当前轮次。
    */
   run?: number;

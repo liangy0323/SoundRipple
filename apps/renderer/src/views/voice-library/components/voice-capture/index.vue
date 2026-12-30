@@ -77,12 +77,13 @@
 </template>
 
 <script setup lang="ts">
-import VoicePlayer from '@/components/business/voice-player/index.vue';
 import { VoiceRecorder } from '@/engine/voice-wave/recorder';
-import type { Voice } from '@/types';
-import { useTheme } from '@/composables';
 import { SilkWaveRenderer } from '@/engine/voice-wave/silk-wave';
+import VoicePlayer from '@/components/business/voice-player/index.vue';
+import { useTheme } from '@/composables';
+import { useSettingsStore } from '@/stores';
 import { inspectVoiceSample } from '@/utils';
+import type { Voice } from '@/types';
 
 /**
  * 通过本地格式、时长和内容检查后才进入授权。
@@ -95,6 +96,9 @@ interface Emits {
 }
 
 const emits = defineEmits<Emits>();
+const { themeMode } = useTheme();
+const { isSettingsOpen } = storeToRefs(useSettingsStore());
+
 const sources = [
   { value: 'mic', label: '麦克风录制' },
   { value: 'file', label: '上传音频' },
@@ -119,7 +123,6 @@ const duration = ref(0);
 const seconds = computed(() => Math.floor(duration.value));
 const reading = ref(0);
 const picker = useTemplateRef<HTMLInputElement>('picker');
-const { themeMode } = useTheme();
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas');
 const sample = shallowRef<File>();
 const ready = computed(() => !!sample.value && !checking.value && !error.value);
@@ -176,6 +179,7 @@ const stop = (): void => {
   if (!recording.value || !recorder) return;
   try {
     void selectFile(recorder.finish());
+    if (isSettingsOpen.value) warning.value = '进入设置时已停止录音，请回听确认。';
   } catch (e) {
     fail(e instanceof Error ? e.message : '录制中断，请重新检测。');
   }
@@ -194,6 +198,7 @@ const start = (): void => {
 };
 
 const checkDevice = async (): Promise<void> => {
+  if (isSettingsOpen.value) return;
   reset();
   const current = version;
   checking.value = true;
@@ -269,7 +274,27 @@ const selectFile = async (file?: File): Promise<void> => {
   }
 };
 
+const handleDeviceChange = async (): Promise<void> => {
+  const current = version;
+  await refreshDevices().catch(() => undefined);
+  if (current !== version || !recorder) return;
+  if (device.value === 'default' || !devices.value.some((item) => item.value === device.value))
+    fail('输入设备发生变化，请重新检测。');
+};
+
 watch([source, device], reset);
+
+// 设置会隐藏采集页但不会卸载它。切换前同步释放音轨，已停止的样本仍可完成本地校验。
+watch(
+  isSettingsOpen,
+  (open) => {
+    if (!open || !recorder) return;
+    if (recording.value) stop();
+    else reset();
+  },
+  { flush: 'sync' }
+);
+
 watch(
   canvas,
   (element, _, cleanup) => {
@@ -296,12 +321,6 @@ watch(
   },
   { flush: 'post', immediate: true }
 );
-
-const handleDeviceChange = async (): Promise<void> => {
-  await refreshDevices().catch(() => undefined);
-  if (recorder && (device.value === 'default' || !devices.value.some((item) => item.value === device.value)))
-    fail('输入设备发生变化，请重新检测。');
-};
 
 onMounted(() => {
   void refreshDevices().catch(() => undefined);

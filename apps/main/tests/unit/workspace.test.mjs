@@ -170,13 +170,61 @@ test('空章节与提交时外键失败均完整回滚，后续仍能继续写�
   assert.equal(w.reopen().dramas[0].episodes.length, 1);
 });
 
-test('受管文件损坏时拒绝静默丢弃原稿或用空库覆盖', (t) => {
+test('封面同长损坏、原稿附件缺失时只隔离受影响作品，恢复原件后按原标识和目录继续', (t) => {
+  const w = fixture(t);
+  const text = '第一章\n原始正文';
+  const book = { name: '原稿 测试.txt', file: file(text), text, headings: [0] };
+  const cover = file('图片', 'image/png');
+  const { id } = w.save({ ...work, cover, book });
+  const other = w.save({ ...work, episode: { title: '单集', script: '未受影响' } });
+  const { cover_id: image } = w.db.prepare('SELECT cover_id FROM dramas WHERE id=?').get(id);
+  const { file_id: manuscript } = w.db.prepare('SELECT file_id FROM manuscripts WHERE drama_id=?').get(id);
+  const asset = (key) => join(w.root, 'assets', key);
+  writeFileSync(asset(image), '损坏');
+  rmSync(asset(manuscript));
+  const result = w.reopen();
+  assert.deepEqual(result.unavailable, [
+    {
+      id,
+      dramaTitle: work.title,
+      issues: [
+        { label: '作品封面', key: image, reason: 'damaged' },
+        { label: '原稿「原稿 测试.txt」', key: manuscript, reason: 'missing' },
+      ],
+    },
+  ]);
+  assert.deepEqual(
+    result.dramas.map((row) => row.id),
+    [other.id]
+  );
+  assert.equal(result.dramas[0].episodes[0].script, '未受影响');
+  assert.equal(readFileSync(asset(image), 'utf8'), '损坏');
+  assert.equal(w.db.prepare('SELECT count(*) AS n FROM dramas').get().n, 2);
+  writeFileSync(asset(image), '图片');
+  assert.deepEqual(readWorkspace(w.db, w.root, id).unavailable[0].issues, [result.unavailable[0].issues[1]]);
+  writeFileSync(asset(manuscript), text);
+  const restored = readWorkspace(w.db, w.root, id);
+  assert.equal(restored.unavailable, undefined);
+  assert.deepEqual(
+    restored.dramas.map((row) => row.id),
+    [id]
+  );
+  assert.deepEqual(restored.dramas[0].cover, cover);
+  assert.deepEqual(restored.dramas[0].manuscript, { ...book, confirmed: false });
+  assert.deepEqual(w.reopen().activity, result.activity);
+});
+
+test('单个附件索引异常不读取任意路径，也不向界面转发不可信路径', (t) => {
   const w = fixture(t);
   w.save({ ...work, cover: file('图片', 'image/png') });
-  const { path_key: key } = w.db.prepare('SELECT path_key FROM assets').get();
-  writeFileSync(join(w.root, 'assets', key), 'bad');
-  assert.throws(() => readWorkspace(w.db, w.root));
-  assert.equal(w.db.prepare('SELECT count(*) AS n FROM dramas').get().n, 1);
+  const other = w.save(work);
+  w.db.exec("UPDATE assets SET path_key='../unknown'");
+  const result = w.reopen();
+  assert.deepEqual(
+    result.dramas.map((row) => row.id),
+    [other.id]
+  );
+  assert.deepEqual(result.unavailable[0].issues, [{ label: '作品封面', reason: 'invalid' }]);
 });
 
 test('拒绝任意文件路径、无音色角色和无效命令', () => {

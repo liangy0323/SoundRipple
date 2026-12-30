@@ -42,6 +42,8 @@ export const createWorkspace = (
       if (result !== undefined) {
         retryAvailable = true;
         existing = true;
+        // 候选库已经完成首次验证。意外重启时按已登记的工作区打开。
+        verifyAssets = false;
       }
       pending.get(key)?.(result);
       pending.delete(key);

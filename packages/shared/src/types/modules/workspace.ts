@@ -80,7 +80,18 @@ export type CloneStage =
 export interface CloneSummary extends CloneProfile {
   id: string;
   stage: CloneStage;
+  /**
+   * 有已下载的试听时，始终与当前可回放音频对应。
+   */
   line: string;
+  /**
+   * 重新生成尚待核账或下载，原试听仍可回放和保存。
+   */
+  pendingLine?: string;
+  /**
+   * 同一句台词再次生成后区分不同音频，首次和旧版试听没有此值。
+   */
+  trialRevision?: number;
   durationMs?: number;
   references: string[];
   available: boolean;
@@ -93,7 +104,7 @@ export type CloneCommand =
   | { action: 'register'; profile: CloneProfile; sample: WorkspaceFile; consent: true }
   | { action: 'edit'; id: string; profile: CloneProfile }
   | { action: 'generate'; id: string; line: string; confirmed: true }
-  | { action: 'accept'; id: string; line: string; confirmed: true }
+  | { action: 'accept'; id: string; line: string; trialRevision?: number; confirmed: true }
   | { action: 'remove'; id: string; confirmed: true }
   | { action: 'check'; id: string; automatic?: boolean }
   | { action: 'download' | 'reconcile'; id: string };
@@ -224,13 +235,53 @@ export interface WorkspaceDrama {
 }
 
 /**
+ * 只报告已登记的受管文件名，供用户从原位置恢复备份。
+ */
+export interface WorkspaceAssetIssue {
+  /**
+   * 封面或含导入文件名的原稿说明。
+   */
+  label: string;
+  /**
+   * 作品库 assets 目录中的文件名。索引异常时不得使用或转发不可信路径。
+   */
+  key?: string;
+  /**
+   * 文件缺失、内容损坏、当前无权读取或附件索引异常。
+   */
+  reason: 'missing' | 'damaged' | 'unreadable' | 'invalid';
+}
+
+/**
+ * 附件恢复前只提供作品标识及故障信息，禁止以空作品覆盖原记录。
+ */
+export interface UnavailableDrama {
+  /**
+   * 对应原作品标识。
+   */
+  id: string;
+  /**
+   * 列表中保留原作品名称。
+   */
+  dramaTitle: string;
+  /**
+   * 本次未通过检查的所有封面与整本原稿。
+   */
+  issues: WorkspaceAssetIssue[];
+}
+
+/**
  * 打开本地工作区时的当前数据。
  */
 export interface WorkspaceSnapshot {
   /**
-   * 未归档作品。
+   * 可正常加载的未归档作品。
    */
   dramas: WorkspaceDrama[];
+  /**
+   * 暂时无法打开的作品。附件正常时省略。
+   */
+  unavailable?: UnavailableDrama[];
   /**
    * 可用声音。
    */
@@ -292,9 +343,9 @@ export interface WorkspaceReceipt {
  */
 export interface WorkspaceAPI {
   /**
-   * 开发版可载入内置展示音色。
+   * 首次打开时开发版可载入展示音色。重试只读取指定作品，保留其余编辑会话。
    */
-  load: (samples?: WorkspaceVoice[]) => Promise<WorkspaceSnapshot>;
+  load: (input?: WorkspaceVoice[] | { retry: string }) => Promise<WorkspaceSnapshot>;
   /**
    * 原子提交一次操作。
    */

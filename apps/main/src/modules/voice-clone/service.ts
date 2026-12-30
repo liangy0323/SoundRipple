@@ -40,11 +40,53 @@ const schema = z.union([
     line: z.string().trim().min(1).max(10000),
     confirmed: z.literal(true),
   }),
-  z.object({ action: z.literal('accept'), id, line: z.string().trim().min(1).max(10000), confirmed: z.literal(true) }),
+  z.object({
+    action: z.literal('accept'),
+    id,
+    line: z.string().trim().min(1).max(10000),
+    trialRevision: z.int().positive().optional(),
+    confirmed: z.literal(true),
+  }),
   z.object({ action: z.literal('remove'), id, confirmed: z.literal(true) }),
 ]);
 
-/** 只有明确的注册和生成命令可以创建远程资源。查询、恢复及保存都不重放 POST。 */
+/**
+ * 拒绝用空音频、截断的音频或只有 RIFF 文件头的内容替换已可回放的试听。
+ * 按块扫描，允许音频前有元数据及对齐填充。
+ */
+const isCompleteWave = (file: WorkspaceFile): boolean => {
+  if (file.type !== 'audio/wav' || file.bytes.byteLength < 45) return false;
+  const data = Buffer.from(file.bytes);
+  if (data.toString('ascii', 0, 4) !== 'RIFF' || data.toString('ascii', 8, 12) !== 'WAVE') return false;
+  const end = data.readUInt32LE(4) + 8;
+  if (end > data.length) return false;
+  let frameSize = 0;
+  for (let offset = 12; offset + 8 <= end; ) {
+    const name = data.toString('ascii', offset, offset + 4);
+    const size = data.readUInt32LE(offset + 4);
+    offset += 8;
+    if (offset + size > end) return false;
+    if (name === 'fmt ' && size >= 16) {
+      if (!data.readUInt16LE(offset + 2) || !data.readUInt32LE(offset + 4)) return false;
+      frameSize = data.readUInt16LE(offset + 12);
+    }
+    if (name === 'data') return frameSize > 0 && size > 0 && size % frameSize === 0;
+    offset += size + (size % 2);
+  }
+  return false;
+};
+
+/**
+ * 已明确拒绝或用户核账后，回到最近一次可播放的试听。首次生成则回到台词输入。
+ */
+const restoreTrial = (record: CloneRecord): void => {
+  if (record.stage !== 'saved') record.stage = record.pending ? 'trial' : 'ready';
+  record.pending = undefined;
+};
+
+/**
+ * 只有明确的注册和生成命令可以创建远程资源。查询、恢复及保存都不重放 POST。
+ */
 export class CloneService {
   private active = false;
   private currentId?: string;
@@ -68,6 +110,8 @@ export class CloneService {
         id: r.id,
         stage: r.stage,
         line: r.line,
+        pendingLine: r.pending?.line,
+        trialRevision: r.trialRevision,
         durationMs: r.durationMs,
         references,
         sameAccount: scope === r.scope,
@@ -89,21 +133,29 @@ export class CloneService {
   async run(raw: unknown): Promise<CloneResult> {
     const input = schema.safeParse(raw);
     if (!input.success) throw new SettingsError('请检查音色资料、录音格式及授权。');
-    if (input.data.action === 'list') return this.list();
+    const command = input.data;
+    if (command.action === 'list') return this.list();
     if (this.active) return { ...(await this.list()), error: '正在处理另一项音色操作，请稍后再试。' };
-    this.active = true;
-    let error: string | undefined;
     try {
-      const command = input.data;
-      await this.workspace.whileCloning(() => this.execute(command));
+      // 收到回执、写入以及取回页面快照均在同一工作区内完成，退出时等待到最后一次读取结束。
+      return await this.workspace.whileCloning(async () => {
+        this.active = true;
+        let error: string | undefined;
+        try {
+          await this.execute(command);
+        } catch (reason) {
+          error = reason instanceof SettingsError ? reason.message : '操作未完成，请刷新状态并检查本地存储。';
+        } finally {
+          this.active = false;
+        }
+        const key = this.currentId;
+        this.currentId = undefined;
+        return { ...(await this.list()), id: key, error };
+      });
     } catch (reason) {
-      error = reason instanceof SettingsError ? reason.message : '操作未完成，请刷新状态并检查本地存储。';
-    } finally {
-      this.active = false;
+      if (!(reason instanceof SettingsError)) throw reason;
+      return { ...(await this.list()), error: reason.message };
     }
-    const key = this.currentId;
-    this.currentId = undefined;
-    return { ...(await this.list()), id: key, error };
   }
 
   private async execute(input: Exclude<CloneCommand, { action: 'list' }>): Promise<void> {
@@ -147,15 +199,22 @@ export class CloneService {
       throw new SettingsError('方舟凭据已变更，请先在原项目核对文件。');
     // 保存只验收已经下载的试听。重复点击或回执丢失时，不再写版本或连接方舟。
     if (input.action === 'accept') {
-      if (input.line !== r.line || (r.stage !== 'trial' && r.stage !== 'saved'))
+      const replacing = r.pending && (r.stage === 'generating' || r.stage === 'download');
+      if (
+        input.line !== r.line ||
+        input.trialRevision !== r.trialRevision ||
+        (!replacing && r.stage !== 'trial' && r.stage !== 'saved')
+      )
         throw new SettingsError('试听已变化，请重新打开音色，确认当前试听后再保存。');
       if (r.stage === 'saved') return;
+      // 已明确选择旧试听时放弃新下载，生成回执仍在 attempts 中。待核账记录可在保存后继续核对。
+      if (r.stage === 'download') r.pending = undefined;
       r.stage = 'saved';
       await this.write(r);
       return;
     }
-    if (input.action === 'reconcile' && r.stage === 'generating') {
-      r.stage = 'ready';
+    if (input.action === 'reconcile' && (r.stage === 'generating' || (r.stage === 'saved' && r.pending))) {
+      restoreTrial(r);
       await this.write(r);
       return;
     }
@@ -165,7 +224,8 @@ export class CloneService {
       const reply = await this.send(command, connection);
       if (reply.error) {
         if (reply.rejected && (command.action === 'register' || command.action === 'generate')) {
-          r.stage = command.action === 'register' ? 'failed' : 'ready';
+          if (command.action === 'register') r.stage = 'failed';
+          else restoreTrial(r);
           await this.write(r);
         }
         throw new SettingsError(reply.error);
@@ -198,7 +258,8 @@ export class CloneService {
       return result.state;
     };
     if (input.action === 'remove') {
-      if (r.stage === 'generating') throw new SettingsError('请先核对上次生成结果。');
+      if (r.stage === 'generating' || (r.stage === 'saved' && r.pending))
+        throw new SettingsError('请先核对上次生成结果。');
       await verifyFile();
       r.stage = 'deleting';
       await this.write(r);
@@ -218,32 +279,44 @@ export class CloneService {
       await this.write(r);
       if (state === 'failed') throw new SettingsError('方舟处理录音失败，请删除候选并重新采集。');
       if (input.action !== 'generate') return;
-      if (
-        state !== 'active' ||
-        !['ready', 'trial', 'download'].includes(r.stage) ||
-        trialPrompt(input.line).length > 10000
-      )
+      if (state !== 'active' || !['ready', 'trial'].includes(r.stage) || trialPrompt(input.line).length > 10000)
         throw new SettingsError('请先核对文件状态、上次请求和台词长度。');
+      if (r.stage === 'trial') r.pending = { line: input.line };
+      const next = r.pending ?? r;
+      next.line = input.line;
+      next.receipt = undefined;
+      next.durationMs = undefined;
+      next.download = undefined;
       r.stage = 'generating';
-      r.line = input.line;
-      r.receipt = undefined;
-      r.durationMs = undefined;
-      r.download = undefined;
       r.attempts.push({ at: Date.now() });
       await this.write(r);
-      const resultAudio = await call({ action: 'generate', fileId, line: r.line });
+      const resultAudio = await call({ action: 'generate', fileId, line: next.line });
       if (!resultAudio.url || !resultAudio.receipt) throw new SettingsError('生成结果未知，请先核对账单。');
-      r.receipt = resultAudio.receipt;
-      r.durationMs = resultAudio.durationMs;
-      Object.assign(r.attempts.at(-1)!, { id: r.receipt, durationMs: r.durationMs });
-      r.download = (await this.codec.encrypt(resultAudio.url)).toString('base64');
+      next.receipt = resultAudio.receipt;
+      next.durationMs = resultAudio.durationMs;
+      Object.assign(r.attempts.at(-1)!, { id: next.receipt, durationMs: next.durationMs });
+      try {
+        next.download = (await this.codec.encrypt(resultAudio.url)).toString('base64');
+      } catch {
+        await this.write(r);
+        throw new SettingsError('已收到生成回执，无法安全保存下载地址，请先核对账单。');
+      }
       r.stage = 'download';
       await this.write(r);
     }
-    if ((input.action === 'download' || input.action === 'generate') && r.stage === 'download' && r.download) {
-      const url = await this.codec.decrypt(Buffer.from(r.download, 'base64'));
+    if ((input.action === 'download' || input.action === 'generate') && r.stage === 'download') {
+      const next = r.pending ?? r;
+      if (!next.download || !next.receipt) throw new SettingsError('未找到下载记录，请核对上次生成结果。');
+      const url = await this.codec.decrypt(Buffer.from(next.download, 'base64'));
       const reply = await call({ action: 'download', url });
-      if (!reply.sample) throw new SettingsError('下载失败，请重试下载。');
+      if (!reply.sample || !isCompleteWave(reply.sample)) throw new SettingsError('试听文件不完整，请重试下载。');
+      if (r.pending) {
+        r.line = next.line;
+        r.receipt = next.receipt;
+        r.durationMs = next.durationMs;
+        r.trialRevision = r.attempts.length;
+        r.pending = undefined;
+      }
       r.stage = 'trial';
       r.download = undefined;
       await this.write(r, undefined, reply.sample);

@@ -40,6 +40,24 @@
   &__confirm {
     overflow-wrap: anywhere;
   }
+
+  &__recovery {
+    display: grid;
+    gap: 12px;
+    overflow-wrap: anywhere;
+    strong {
+      color: var(--text-primary);
+    }
+    small {
+      display: block;
+      margin-top: 4px;
+      padding: 8px 10px;
+      background: var(--bg-card);
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-sm);
+      user-select: text;
+    }
+  }
 }
 
 .drama-card {
@@ -65,6 +83,14 @@
   }
   &__cover {
     width: clamp(72px, 7.5cqw, 88px);
+  }
+  &__warning {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border-radius: var(--radius-md);
+    color: var(--status-warning);
+    background: var(--color-warning-soft);
   }
   &__copy {
     display: grid;

@@ -112,6 +112,15 @@
               >
             </div>
           </template>
+          <div v-else-if="record?.pendingLine" class="clone-studio__consent">
+            <strong>新试听仍待核账</strong>
+            <small>已保存上一次试听。请在方舟控制台核对新台词「{{ record.pendingLine }}」的用量。</small>
+            <footer>
+              <base-button :disabled="registering" @click="execute({ action: 'reconcile', id: record.id })"
+                >已核对账单</base-button
+              >
+            </footer>
+          </div>
           <footer>
             <base-button :disabled="registering" @click="editing ? emits('close') : restart()">{{
               editing ? '取消' : '重新采集'
@@ -360,8 +369,8 @@ const generate = (line: string): void => {
   if (record.value) void execute({ action: 'generate', id: record.value.id, line, confirmed: true });
 };
 
-const accept = (line: string): void => {
-  if (record.value) void execute({ action: 'accept', id: record.value.id, line, confirmed: true });
+const accept = (line: string, trialRevision?: number): void => {
+  if (record.value) void execute({ action: 'accept', id: record.value.id, line, trialRevision, confirmed: true });
 };
 
 const saveProfile = (): void => {
@@ -379,7 +388,14 @@ watch(
   (item) => {
     const current = record.value;
     if (!item || !current || registering.value || item.id !== current.id) return;
-    if (item.busy === current.busy && item.sameAccount === current.sameAccount && item.stage === current.stage) return;
+    if (
+      item.busy === current.busy &&
+      item.sameAccount === current.sameAccount &&
+      item.stage === current.stage &&
+      item.pendingLine === current.pendingLine &&
+      item.trialRevision === current.trialRevision
+    )
+      return;
     record.value = item;
     step.value = item.stage === 'saved' ? 1 : 2;
     error.value = '';

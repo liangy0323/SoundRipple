@@ -1,5 +1,12 @@
 import { isRegistering, useVoiceRegistrations } from '@/composables';
-import type { LineRange, TaskTarget, WorkspaceCommand, WorkspaceReceipt } from '@soundripple/shared';
+import type {
+  LineRange,
+  TaskTarget,
+  UnavailableDrama,
+  WorkspaceCommand,
+  WorkspaceDrama,
+  WorkspaceReceipt,
+} from '@soundripple/shared';
 import { useStudioTasksStore } from './studio-tasks';
 import { restoreDrama, dramaCommand, applyReceipt, getRecentEpisodes, studioSpeakers, voiceSnapshot } from '@/utils';
 import type { CreationActivity, CreationMode, Drama, DramaEpisode, EpisodeSession, StudioStage, Voice } from '@/types';
@@ -10,6 +17,8 @@ import type { CreationActivity, CreationMode, Drama, DramaEpisode, EpisodeSessio
 export const useStudioStore = defineStore('studio', () => {
   const jobs = useStudioTasksStore();
   const dramas = shallowRef<readonly Drama[]>([]);
+  const unavailableDramas = shallowRef<readonly UnavailableDrama[]>([]);
+  const dramaCount = computed(() => dramas.value.length + unavailableDramas.value.length);
   const voices = shallowRef<readonly Voice[]>([]);
   // 切换试听对象时沿用会话音量，避免新样音突然恢复满音量。
   const previewVolume = ref(100);
@@ -77,13 +86,44 @@ export const useStudioStore = defineStore('studio', () => {
       return;
     }
     const ranges = saved ?? (await desktop.tasks.result(task));
-    if (revisions.get(episodeId) !== sourceRev || session.stage !== 'source') return;
+    if (revisions.get(episodeId) !== sourceRev || dirty.value?.episodeId === episodeId || session.stage !== 'source')
+      return;
     session.lines = ranges.map(({ start, end, ...line }) => ({
       ...line,
       start,
       text: episode.script!.slice(start, end),
     }));
     session.stage = 'cast';
+  };
+
+  /**
+   * 工作区快照与任务列表分两次读取。只补取两次读取之间完成的同版分析，
+   * 旧版完成记录仅用于历史展示，单集恢复失败不影响其他作品。
+   */
+  const restoreSessions = async (items: readonly WorkspaceDrama[]): Promise<void> => {
+    for (const drama of items) for (const episode of drama.episodes) revisions.set(episode.id, episode.sourceRev);
+
+    const completed = new Map(
+      jobs.tasks.filter((row) => row.status === 'done' && row.mode === 'prepare').map((row) => [row.episodeId, row])
+    );
+    for (const drama of items) {
+      for (const { id, sourceRev, preparation } of drama.episodes) {
+        const task = completed.get(id);
+        if (!preparation && (task?.dramaId !== drama.id || task.sourceRev !== sourceRev)) continue;
+        try {
+          await restoreTask({ dramaId: drama.id, episodeId: id, sourceRev, mode: 'prepare' }, preparation?.lines);
+          if (!preparation || preparation.stage === 'cast') continue;
+          const session = getSession(drama.id, id);
+          session.stage = preparation.stage;
+          if (session.stage !== 'review') {
+            const current = dramas.value.find((item) => item.id === drama.id)!;
+            session.voiceSnapshot = voiceSnapshot(session.lines, studioSpeakers(current));
+          }
+        } catch {
+          jobs.error = true;
+        }
+      }
+    }
   };
 
   const needsProfile = ref(false);
@@ -121,10 +161,11 @@ export const useStudioStore = defineStore('studio', () => {
       if (command.action === 'accept') {
         const snapshot = await requestClone({ action: 'list' });
         const item = snapshot.items.find((voice) => voice.id === command.id);
-        if (item?.stage === 'saved' && item.line === command.line) return { ...snapshot, id: item.id };
+        if (item?.stage === 'saved' && item.line === command.line && item.trialRevision === command.trialRevision)
+          return { ...snapshot, id: item.id };
         const error =
-          item?.stage === 'trial'
-            ? '音色尚未保存，试听已保留。请完整退出并重启应用，从「音色克隆 → 待保存」继续，无需重新生成。'
+          item?.stage === 'trial' || (item?.pendingLine && (item.stage === 'download' || item.stage === 'generating'))
+            ? '音色尚未保存，试听已保留。请返回音色库重新打开该音色，无需重新生成。'
             : '无法确认是否已保存，请返回音色库查看。';
         return { ...snapshot, error };
       }
@@ -166,6 +207,7 @@ export const useStudioStore = defineStore('studio', () => {
     );
     for (const item of examples) samples.add(item.id);
     dramas.value = [...(snapshot?.dramas.map(restoreDrama) ?? []), ...examples];
+    unavailableDramas.value = snapshot?.unavailable ?? [];
     if (desktop?.voices) {
       legacyVoices.value = [...(snapshot?.voices ?? []), ...catalog].filter((voice) => !/^(ark|clone):/.test(voice.id));
       voices.value = [];
@@ -177,35 +219,34 @@ export const useStudioStore = defineStore('studio', () => {
     await Promise.all([refreshSpeakers(), cloneAction({ action: 'list' })]);
     activity.value = { ...calendar, ...snapshot?.activity };
     if (snapshot) {
-      for (const drama of snapshot.dramas)
-        for (const episode of drama.episodes) revisions.set(episode.id, episode.sourceRev);
       await jobs.connect(restoreTask);
-      for (const drama of snapshot.dramas)
-        for (const episode of drama.episodes) {
-          const task = jobs.tasks.find((row) => row.episodeId === episode.id);
-          if (!episode.preparation && !(task?.status === 'done' && task.mode === 'prepare')) continue;
-          await restoreTask(
-            {
-              dramaId: drama.id,
-              episodeId: episode.id,
-              sourceRev: episode.sourceRev,
-              mode: 'prepare',
-            },
-            episode.preparation?.lines
-          );
-          if (episode.preparation && episode.preparation.stage !== 'cast') {
-            const session = getSession(drama.id, episode.id);
-            const current = dramas.value.find((item) => item.id === drama.id)!;
-            session.stage = episode.preparation.stage;
-            if (session.stage !== 'review')
-              session.voiceSnapshot = voiceSnapshot(session.lines, studioSpeakers(current));
-          }
-        }
+      await restoreSessions(snapshot.dramas);
     }
   };
 
   const publish = (item: Drama): void => {
     dramas.value = [item, ...dramas.value.filter((row) => row.id !== item.id)];
+  };
+
+  /**
+   * 仅替换仍处于本次故障状态的作品，保留其他作品的未保存原稿和制作进度。
+   */
+  const retryDrama = async (id: string): Promise<boolean> => {
+    const current = unavailableDramas.value.find((item) => item.id === id);
+    if (!desktop || !current) return false;
+    const snapshot = await desktop.workspace.load({ retry: id });
+    if (!unavailableDramas.value.includes(current)) return false;
+    const saved = snapshot.dramas.find((item) => item.id === id);
+    if (!saved) {
+      const issue = snapshot.unavailable?.find((item) => item.id === id);
+      if (!issue) throw new Error('无法重新读取作品');
+      unavailableDramas.value = unavailableDramas.value.map((item) => (item === current ? issue : item));
+      return false;
+    }
+    publish(restoreDrama(saved));
+    unavailableDramas.value = unavailableDramas.value.filter((item) => item !== current);
+    await restoreSessions([saved]);
+    return true;
   };
 
   const commit = async (command: WorkspaceCommand): Promise<WorkspaceReceipt> => {
@@ -321,18 +362,27 @@ export const useStudioStore = defineStore('studio', () => {
       try {
         if (!(await flush())) return;
         const mode = session.stage === 'source' ? 'prepare' : 'record';
-        const accepted = await jobs.submit({
-          operationId: crypto.randomUUID(),
+        const target: TaskTarget = {
           mode,
           dramaId: drama.id,
           episodeId: episode.id,
           sourceRev: revisions.get(episode.id) ?? 1,
+        };
+        const accepted = await jobs.submit({
+          operationId: crypto.randomUUID(),
+          ...target,
           lines:
             mode === 'record'
               ? session.lines.map(({ start, text, speaker }) => ({ start, end: start + text.length, speaker }))
               : undefined,
         });
         if (!accepted) return;
+        // 同版分析已落库时主进程会去重，重试读取无需依靠新的完成通知。
+        if (mode === 'prepare' && !jobs.activeFor(drama.id, episode.id)) {
+          await restoreTask(target).catch(() => {
+            jobs.error = true;
+          });
+        }
       } finally {
         submitting.value = false;
       }
@@ -393,6 +443,9 @@ export const useStudioStore = defineStore('studio', () => {
 
   return {
     dramas,
+    unavailableDramas,
+    dramaCount,
+    retryDrama,
     voices,
     previewVolume,
     previewMuted,

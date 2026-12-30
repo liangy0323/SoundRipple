@@ -57,6 +57,10 @@ export interface WindowCloseGuardState {
    */
   canCloseWhileBusy: boolean;
   /**
+   * 等待页面保存时保留本次退出意图，区分 macOS 退出应用与单独关闭窗口。
+   */
+  quitOnConfirm: boolean;
+  /**
    * 兜底原生弹窗是否正在展示，防止重复弹出
    */
   isNativePromptOpen: boolean;

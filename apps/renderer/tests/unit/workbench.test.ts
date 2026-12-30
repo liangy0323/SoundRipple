@@ -1,9 +1,12 @@
-import { expect, it } from '@rstest/core';
+import { expect, it, rs } from '@rstest/core';
+import { createPinia, disposePinia } from 'pinia';
 import { createSSRApp } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import type { UnavailableDrama, WorkspaceDrama, WorkspaceSnapshot } from '@soundripple/shared';
 import CreationEntries from '@/components/business/creation-entries/index.vue';
 import NovelCover from '@/components/business/novel-cover/index.vue';
 import { createAppRouter } from '@/router';
+import { useStudioStore } from '@/stores';
 import { dominantColor } from '@/views/drama-workspace/components/drama-hero/cover-color';
 import { renderPage } from './render-page';
 import { previewDramas } from '@/views/component-preview/workbench';
@@ -19,6 +22,68 @@ const draft: Drama = {
   latestId: 'draft',
   episodes: [{ id: 'draft', episodeTitle: '第一集', script: '窗外下着雨。' }],
 };
+
+const offline: UnavailableDrama = {
+  id: 'offline',
+  dramaTitle: '缺少附件的作品',
+  issues: [{ key: 'a'.repeat(64), label: '原稿「旧作.txt」', reason: 'missing' }],
+};
+
+it('工作台保留异常作品计数，列表只提供附件检查，不提供删除或覆盖入口', async () => {
+  const home = await renderPage('/', [], [], [offline]);
+  expect(home).toContain('1 部作品需检查附件');
+  expect(home).not.toContain('还没有作品');
+  const html = await renderPage('/dramas', [draft], [], [offline]);
+  expect(html).toContain('共 2 部');
+  expect(html).toContain('检查作品附件，缺少附件的作品');
+  expect(html).toContain('原稿「旧作.txt」缺失');
+  expect(html).not.toContain('更多操作，缺少附件的作品');
+  expect(html).toContain('查看作品，试读本');
+});
+
+it('附件重试失败继续保留标识，恢复后只加载目标会话，其他作品保持原样', async () => {
+  const saved: WorkspaceDrama = {
+    id: offline.id,
+    dramaTitle: offline.dramaTitle,
+    cover: 'door',
+    editedAt: Date.now(),
+    characters: [],
+    episodes: [
+      {
+        id: 'episode',
+        title: '开场',
+        sourceRev: 2,
+        script: '原稿',
+        preparation: { stage: 'review', lines: [{ start: 0, end: 2, speaker: '@narrator' }] },
+      },
+    ],
+  };
+  const empty: WorkspaceSnapshot = { dramas: [], voices: [], activity: {}, unavailable: [offline] };
+  const load = rs.fn(async (): Promise<WorkspaceSnapshot> => empty);
+  const pinia = createPinia();
+  rs.stubGlobal('window', {
+    electronAPI: { window: { setCloseGuard: rs.fn(), onCloseRequested: () => rs.fn() }, workspace: { load } },
+  });
+  try {
+    const studio = useStudioStore(pinia);
+    await studio.initialize([draft], [], {});
+    const session = studio.getSession(draft.id, 'draft');
+    expect(await studio.retryDrama(offline.id)).toBe(false);
+    expect(load).toHaveBeenLastCalledWith({ retry: offline.id });
+    expect(studio.dramaCount).toBe(2);
+    expect(studio.unavailableDramas).toEqual([offline]);
+    load.mockResolvedValueOnce({ ...empty, dramas: [saved], unavailable: [] });
+    expect(await studio.retryDrama(offline.id)).toBe(true);
+    expect(studio.unavailableDramas).toEqual([]);
+    expect(studio.dramaCount).toBe(2);
+    expect(studio.stageFor(offline.id, 'episode')).toBe('review');
+    expect(studio.getSession(draft.id, 'draft')).toBe(session);
+    expect(studio.dramas.find((item) => item.id === draft.id)).toBe(draft);
+  } finally {
+    disposePinia(pinia);
+    rs.unstubAllGlobals();
+  }
+});
 
 const renderWorkbench = async (path: string, dramas: readonly Drama[] = [...previewDramas, draft]) => {
   const html = await renderPage(path, dramas);

@@ -4,9 +4,10 @@ import { IPC_CHANNELS } from '@soundripple/shared';
 import type { WindowCloseGuardReason } from '@soundripple/shared';
 
 import type { WindowCloseGuardState } from '@/types';
-import { buildNativeCloseGuardCopy, resolveWindowCloseGuard } from '@/utils';
+import { backgroundClosePrompt, buildNativeCloseGuardCopy, resolveWindowCloseGuard } from '@/utils';
 
 let queueBusy = false;
+let isCloneBusy = (): boolean => false;
 let quitting = false;
 app.on('before-quit', () => {
   quitting = true;
@@ -19,12 +20,25 @@ export const setQueueBusy = (busy: boolean): void => {
   queueBusy = busy;
 };
 
+/**
+ * 关窗时才读取音色请求状态，避免窗口重建或任务队列刷新覆盖正在等待的回执。
+ */
+export const setCloneBusyCheck = (check: () => boolean): void => {
+  isCloneBusy = check;
+};
+
 const closeGuards = new WeakMap<BrowserWindow, WindowCloseGuardState>();
 
 const ensureCloseGuard = (win: BrowserWindow): WindowCloseGuardState => {
   let state = closeGuards.get(win);
   if (!state) {
-    state = { reason: 'none', isRendererReady: false, canCloseWhileBusy: false, isNativePromptOpen: false };
+    state = {
+      reason: 'none',
+      isRendererReady: false,
+      canCloseWhileBusy: false,
+      quitOnConfirm: false,
+      isNativePromptOpen: false,
+    };
     closeGuards.set(win, state);
   }
   return state;
@@ -50,7 +64,8 @@ export const confirmWindowClose = (win: BrowserWindow): void => {
   if (win.isDestroyed()) return;
   const state = ensureCloseGuard(win);
   state.canCloseWhileBusy = true;
-  win.close();
+  if (state.quitOnConfirm && process.platform === 'darwin') app.quit();
+  else win.close();
 };
 
 /**
@@ -84,6 +99,8 @@ export const attachCloseGuard = (win: BrowserWindow, onAllowed: () => void): voi
     if (action !== 'allow') {
       event.preventDefault();
       if (guard.isNativePromptOpen) return;
+      guard.quitOnConfirm = quitting;
+      quitting = false;
       if (win.isMinimized()) win.restore();
       if (!win.isVisible()) win.show();
       win.focus();
@@ -113,17 +130,9 @@ export const attachCloseGuard = (win: BrowserWindow, onAllowed: () => void): voi
         });
       return;
     }
-    if (queueBusy && (process.platform !== 'darwin' || quitting)) {
-      const choice = dialog.showMessageBoxSync(win, {
-        type: 'question',
-        title: '后台任务仍在运行',
-        message: '还有本地任务未完成',
-        detail: '退出时保存进度，下次打开应用后自动继续。手动暂停的任务仍保持暂停。',
-        buttons: ['最小化并继续', '保存进度并退出', '返回'],
-        defaultId: 0,
-        cancelId: 2,
-        noLink: true,
-      });
+    const prompt = backgroundClosePrompt(process.platform, quitting, queueBusy, isCloneBusy());
+    if (prompt) {
+      const choice = dialog.showMessageBoxSync(win, prompt);
       if (choice !== 1) {
         event.preventDefault();
         quitting = false;

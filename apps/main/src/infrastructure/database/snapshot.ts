@@ -1,12 +1,18 @@
 import type { DatabaseSync } from 'node:sqlite';
-import type { WorkspaceDrama, WorkspaceSnapshot, WorkspaceVoice } from '@soundripple/shared';
+import type {
+  UnavailableDrama,
+  WorkspaceAssetIssue,
+  WorkspaceDrama,
+  WorkspaceSnapshot,
+  WorkspaceVoice,
+} from '@soundripple/shared';
 import { castVersions } from './tasks';
-import { readAsset } from './assets';
+import { inspectAsset } from './assets';
 
 /**
- * 仅取当前原稿，历史版本不进入渲染进程。
+ * 仅取当前原稿，历史版本不进入渲染进程。缺少附件的作品只返回恢复信息。
  */
-export const readWorkspace = (db: DatabaseSync, root: string): WorkspaceSnapshot => {
+export const readWorkspace = (db: DatabaseSync, root: string, retry?: string): WorkspaceSnapshot => {
   const voices = db
     .prepare(
       `SELECT id, origin AS source, name, coalesce(age_label,'') AS age,
@@ -32,17 +38,32 @@ export const readWorkspace = (db: DatabaseSync, root: string): WorkspaceSnapshot
     .prepare(
       `SELECT d.*, v.voice_id, e.last_edit_at, e.id AS latest FROM dramas d LEFT JOIN voice_versions v ON v.id=d.narrator_version_id LEFT JOIN episodes e ON e.id=(SELECT id FROM episodes WHERE drama_id=d.id AND last_edit_at IS NOT NULL
     ORDER BY last_edit_at DESC, id LIMIT 1)
-    WHERE d.archived_at IS NULL ORDER BY d.edited_at DESC, d.id`
+    WHERE d.archived_at IS NULL AND (? IS NULL OR d.id = ?) ORDER BY d.edited_at DESC, d.id`
     )
-    .all();
-  const dramas = works.map((row): WorkspaceDrama => {
+    .all(retry ?? null, retry ?? null);
+  const dramas: WorkspaceDrama[] = [];
+  const unavailable: UnavailableDrama[] = [];
+  for (const row of works) {
     const id = String(row.id);
+    const dramaTitle = String(row.title);
     const source = book.get(id);
-    return {
+    const issues: WorkspaceAssetIssue[] = [];
+    const inspect = (key: string, label: string) => {
+      const asset = inspectAsset(db, root, key, label);
+      if ('bytes' in asset) return asset;
+      issues.push(asset);
+    };
+    const cover = row.cover_id ? inspect(String(row.cover_id), '作品封面') : undefined;
+    const file = source ? inspect(String(source.file_id), '原稿「' + source.file_name + '」') : undefined;
+    if (issues.length) {
+      unavailable.push({ id, dramaTitle, issues });
+      continue;
+    }
+    dramas.push({
       id,
-      dramaTitle: String(row.title),
+      dramaTitle,
       editedAt: Number(row.edited_at),
-      cover: row.cover_id ? readAsset(db, root, String(row.cover_id)) : (row.cover_preset as WorkspaceDrama['cover']),
+      cover: cover ?? (row.cover_preset as WorkspaceDrama['cover']),
       narratorVoiceId: row.voice_id ? String(row.voice_id) : undefined,
       latestAt: row.last_edit_at ? Number(row.last_edit_at) : undefined,
       latestId: row.latest ? String(row.latest) : undefined,
@@ -54,18 +75,19 @@ export const readWorkspace = (db: DatabaseSync, root: string): WorkspaceSnapshot
         sourceRev: Number(row.sourceRev),
         preparation: row.prepared ? preparation(db, id, String(row.prepared)) : undefined,
       })),
-      manuscript: source
-        ? {
-            file: readAsset(db, root, String(source.file_id)),
-            name: String(source.file_name),
-            text: String(source.original_text),
-            headings: outline.all(id).map((item) => Number(item.start_offset)),
-            confirmed: source.confirmed_at !== null,
-          }
-        : undefined,
-    };
-  });
-  return { dramas, voices, activity };
+      manuscript:
+        source && file
+          ? {
+              file,
+              name: String(source.file_name),
+              text: String(source.original_text),
+              headings: outline.all(id).map((item) => Number(item.start_offset)),
+              confirmed: source.confirmed_at !== null,
+            }
+          : undefined,
+    });
+  }
+  return { dramas, voices, activity, ...(unavailable.length ? { unavailable } : {}) };
 };
 
 /**

@@ -15,8 +15,8 @@ export class WorkspaceManager {
   private current?: ReturnType<typeof createWorkspace>;
   private moving?: Promise<unknown>;
   private readonly cacheWrites = new Set<Promise<void>>();
-  private closing = false;
-  private cloning = false;
+  private closing?: Promise<void>;
+  private cloning?: Promise<unknown>;
 
   constructor(
     private readonly settings: () => SettingsService,
@@ -42,25 +42,46 @@ export class WorkspaceManager {
     return createWorkspace(source.directory, this.development, this.notify, true, source.identity);
   }
 
-  /** 注册或生成的回执必须写回发起时的作品库。 */
+  /**
+   * 关闭保护直接读取主进程的在途操作，窗口重建不会丢失状态。
+   */
+  get cloneBusy(): boolean {
+    return !!this.cloning;
+  }
+
+  /**
+   * 注册或生成的回执必须写回发起时的作品库。先登记再运行，退出与迁移共用同一份状态。
+   */
   async whileCloning<T>(action: () => Promise<T>): Promise<T> {
     if (this.busy || this.cloning) throw new SettingsError('正在执行存储操作，请稍后重试。');
-    this.cloning = true;
+    const running = Promise.resolve().then(action);
+    this.cloning = running;
     try {
-      return await action();
+      return await running;
     } finally {
-      this.cloning = false;
+      this.cloning = undefined;
     }
   }
 
   async clone(data: import('@/types').CloneStorageCommand): Promise<unknown> {
-    if (this.busy) throw new SettingsError('正在切换工作目录，请稍后重试。');
+    // 已受理的音色操作仍需写入回执、读取最终状态。新操作已由 whileCloning 拦截。
+    if (this.busy && !this.cloning) throw new SettingsError('正在切换工作目录，请稍后重试。');
     this.current ??= this.connect();
     return this.current.request('clone', data);
   }
 
   async request(kind: 'load' | 'save' | 'tasks', data: unknown): Promise<unknown> {
-    if (this.closing || this.moving) throw new SettingsError('正在切换工作目录，请稍后重试。');
+    // 迁移确认期间旧线程仍会发出完成通知。只读查询等切换或回滚结束，写入一律不排队重放。
+    if (
+      kind === 'tasks' &&
+      data &&
+      typeof data === 'object' &&
+      'action' in data &&
+      (data.action === 'result' || data.action === 'list')
+    ) {
+      while (this.moving && !this.closing) await this.moving.catch(() => undefined);
+    }
+    if (this.busy) throw new SettingsError('正在切换工作目录，请稍后重试。');
     this.current ??= this.connect();
     // 选角时只接受页面给出的 ID，资料从已同步的本机目录重新解析。
     if (kind === 'save' && isWorkspaceCommand(data)) {
@@ -78,7 +99,9 @@ export class WorkspaceManager {
     return this.current.request(kind, data);
   }
 
-  /** 只等待短暂的本地写盘，媒体网络下载不占用迁移锁。 */
+  /**
+   * 只等待短暂的本地写盘，媒体网络下载不占用迁移锁。
+   */
   async writeCache(write: () => Promise<void>): Promise<void> {
     if (this.busy) return;
     const task = write();
@@ -91,7 +114,7 @@ export class WorkspaceManager {
   }
 
   private get busy(): boolean {
-    return !!this.moving || this.closing;
+    return !!this.moving || !!this.closing;
   }
 
   async exclusive<T>(action: () => Promise<T>): Promise<T> {
@@ -152,10 +175,14 @@ export class WorkspaceManager {
     });
   }
 
-  async close(): Promise<void> {
-    this.closing = true;
-    await this.moving?.catch(() => undefined);
-    await Promise.allSettled(this.cacheWrites);
-    await this.current?.close();
+  /**
+   * 正常退出先冻结新请求，再等已派发的音色操作落盘。网络超时由语音进程处理，
+   * 结果未知时保留原尝试，关库过程不重新派发。多次退出共用同一个关闭操作。
+   */
+  close(): Promise<void> {
+    this.closing ??= Promise.allSettled([this.moving, this.cloning, ...this.cacheWrites]).then(async () => {
+      await this.current?.close();
+    });
+    return this.closing;
   }
 }

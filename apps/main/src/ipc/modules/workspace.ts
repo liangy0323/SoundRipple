@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { getMainWindow, setQueueBusy } from '@/infrastructure/window';
+import { getMainWindow, setCloneBusyCheck, setQueueBusy } from '@/infrastructure/window';
 import { IPC_CHANNELS } from '@soundripple/shared';
 import { WorkspaceManager } from '@/modules/workspace/manager';
 import { getSettings } from '@/modules/settings';
@@ -22,6 +22,7 @@ export const registerWorkspaceHandlers = (): WorkspaceManager => {
         win.webContents.send(IPC_CHANNELS.TASKS_CHANGED, snapshot);
     }
   );
+  setCloneBusyCheck(() => workspace.cloneBusy);
   handleRendererRequest(IPC_CHANNELS.WORKSPACE_LOAD, (_win, samples: unknown) => workspace.request('load', samples));
   handleRendererRequest(IPC_CHANNELS.WORKSPACE_SAVE, (_win, command: unknown) => workspace.request('save', command));
   handleRendererRequest(IPC_CHANNELS.TASKS_LIST, () => workspace.request('tasks', { action: 'list' }));

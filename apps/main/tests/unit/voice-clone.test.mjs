@@ -8,10 +8,22 @@ import { SettingsService } from '../../dist/modules/settings/service.js';
 import { WorkspaceManager } from '../../dist/modules/workspace/manager.js';
 import { CloneService } from '../../dist/modules/voice-clone/service.js';
 
-const audio = (value) => ({
-  type: 'audio/wav',
-  bytes: new TextEncoder().encode('RIFF0000WAVE' + value.repeat(64)).buffer,
-});
+const audio = (value) => {
+  const wav = Buffer.alloc(44 + 64, value);
+  wav.write('RIFF');
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(48000, 24);
+  wav.writeUInt32LE(96000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(64, 40);
+  return { type: 'audio/wav', bytes: wav.buffer };
+};
 const register = {
   action: 'register',
   consent: true,
@@ -62,6 +74,59 @@ async function setup(t) {
     rmSync(root, { recursive: true, force: true });
   });
   return { service: make(workspace), workspace, settings, responses, calls, open, make };
+}
+
+for (const phase of ['generate', 'download', 'unknown']) {
+  test('退出 · 生成与下载期间先保存结果，未知请求不重发 · ' + phase, async (t) => {
+    const { service, workspace, responses, calls, open, make } = await setup(t);
+    const { id } = await service.run(register);
+    const pending = Promise.withResolvers();
+    const sent = Promise.withResolvers();
+    const step = phase === 'download' ? 'download' : 'generate';
+    const reply = responses[step];
+    Object.defineProperty(responses, step, {
+      configurable: true,
+      get() {
+        sent.resolve();
+        return pending.promise;
+      },
+    });
+    const active = service.run(generate(id));
+    await sent.promise;
+    const closing = workspace.close();
+    try {
+      assert.equal(workspace.cloneBusy, true);
+      assert.equal(workspace.close(), closing);
+      await assert.rejects(
+        workspace.whileCloning(() => assert.fail('不应派发')),
+        /存储操作/
+      );
+      await assert.rejects(workspace.request('save', {}), /工作目录/);
+    } finally {
+      pending.resolve(phase === 'unknown' ? { error: '网络中断' } : phase === 'download' ? { error: '未下载' } : reply);
+    }
+    const result = await active;
+    await closing;
+    assert.equal(workspace.cloneBusy, false);
+    const reopened = open();
+    try {
+      const [{ record }] = await reopened.clone({ op: 'list' });
+      assert.equal(record.stage, phase === 'unknown' ? 'generating' : phase === 'download' ? 'download' : 'trial');
+      assert.equal(result.items[0].stage, record.stage);
+      assert.equal(record.receipt, phase === 'unknown' ? undefined : 'cg-1');
+      assert.equal(record.attempts.length, 1);
+      if (phase === 'download') {
+        assert.ok(record.download);
+        Object.defineProperty(responses, 'download', { value: reply });
+        const resumed = await make(reopened).run({ action: 'download', id });
+        assert.equal(resumed.items[0].stage, 'trial');
+      }
+      if (phase !== 'unknown') assert.deepEqual(await make(reopened).media(id, 'sample'), audio('B'));
+      assert.equal(calls.filter((call) => call === 'generate').length, 1);
+    } finally {
+      await reopened.close();
+    }
+  });
 }
 
 test('克隆 · 授权、注册、付费确认与试听验收分开，保存后可跨重启绑定，引用期间禁止删除', async (t) => {
@@ -133,6 +198,7 @@ test('克隆 · 上传回执未知只查询，处理期间禁止试听，下载�
   await service.run({ action: 'check', id });
   responses.download = { error: '下载中断' };
   assert.equal((await service.run(generate(id))).items[0].stage, 'download');
+  assert.ok((await service.run(generate(id))).error);
   responses.download = { sample: audio('B') };
   assert.equal((await service.run({ action: 'download', id })).items[0].stage, 'trial');
   assert.equal(calls.filter((a) => a === 'register').length, 1);
@@ -207,4 +273,101 @@ test('克隆 · 自动查询只恢复原项目的注册，不能跨凭据核对�
   assert.equal((await service.run({ action: 'check', id })).items[0].stage, 'ready');
   await service.run(poll);
   assert.deepEqual(calls, ['register', 'find', 'check', 'check']);
+});
+
+const nextTrial = { receipt: 'cg-2', durationMs: 4230, url: 'https://example.invalid/second' };
+
+for (const phase of ['拒绝', '回执未知', '下载中断', '音频截断', '写盘失败']) {
+  test('克隆 · 重新生成' + phase + '，重启后仍可播放和保存上一条试听', async (t) => {
+    const { service, workspace, responses, calls, open, make } = await setup(t);
+    const { id } = await service.run(register);
+    await service.run(generate(id));
+    const line = '明天去海边吧。';
+    responses.generate = nextTrial;
+    responses.download = { sample: audio('C') };
+    if (phase === '拒绝') responses.generate = { rejected: true, error: '429' };
+    if (phase === '回执未知') responses.generate = { error: '连接中断' };
+    if (phase === '下载中断') responses.download = { error: '下载中断' };
+    if (phase === '音频截断') responses.download.sample.bytes = responses.download.sample.bytes.slice(0, -2);
+    if (phase === '写盘失败') {
+      const clone = workspace.clone.bind(workspace);
+      workspace.clone = async (command) => {
+        if (command.op === 'write' && command.sample) throw new Error('磁盘空间不足');
+        return clone(command);
+      };
+    }
+    const result = await service.run({ ...generate(id), line });
+    assert.ok(result.error);
+    const stage = phase === '拒绝' ? 'trial' : phase === '回执未知' ? 'generating' : 'download';
+    assert.equal(result.items[0].stage, stage);
+    assert.equal(result.items[0].line, generate(id).line);
+    assert.equal(result.items[0].pendingLine, stage === 'trial' ? undefined : line);
+    await workspace.close();
+    const second = open();
+    try {
+      const reopened = make(second);
+      const list = await reopened.run({ action: 'list' });
+      assert.deepEqual(list.items, result.items);
+      assert.doesNotMatch(JSON.stringify(list), /cg-2|example.invalid/);
+      const [{ record }] = await second.clone({ op: 'list' });
+      assert.equal(record.line, generate(id).line);
+      assert.equal(record.receipt, 'cg-1');
+      assert.equal(record.durationMs, 3210);
+      assert.deepEqual(await reopened.media(id, 'sample'), audio('B'));
+      if (stage === 'download') {
+        assert.equal(record.pending.receipt, 'cg-2');
+        assert.equal(record.pending.durationMs, 4230);
+        assert.ok(record.pending.download);
+      }
+      if (stage !== 'trial') assert.ok((await reopened.run(generate(id))).error);
+      assert.ok((await reopened.run({ ...accept(id), line })).error);
+      const count = calls.length;
+      const saved = await reopened.run(accept(id));
+      assert.equal(saved.error, undefined);
+      assert.equal(saved.items[0].available, true);
+      assert.deepEqual(await reopened.media(id, 'sample'), audio('B'));
+      const [{ record: accepted }] = await second.clone({ op: 'list' });
+      assert.equal(accepted.receipt, 'cg-1');
+      if (stage === 'download') assert.equal(accepted.attempts[1].id, 'cg-2');
+      if (stage === 'generating') {
+        assert.equal(saved.items[0].pendingLine, line);
+        assert.ok((await reopened.run(remove(id))).error);
+        const checked = await reopened.run({ action: 'reconcile', id });
+        assert.equal(checked.items[0].stage, 'saved');
+        assert.equal(checked.items[0].pendingLine, undefined);
+      }
+      assert.equal(calls.length, count);
+      assert.equal(calls.filter((action) => action === 'generate').length, 2);
+    } finally {
+      await second.close();
+    }
+  });
+}
+
+test('克隆 · 下载重试只用已付费回执，成功后同句旧试听不能误保存新版', async (t) => {
+  const { service, workspace, responses, calls, open, make } = await setup(t);
+  const { id } = await service.run(register);
+  await service.run(generate(id));
+  responses.generate = nextTrial;
+  responses.download = { error: '下载中断' };
+  await service.run(generate(id));
+  await workspace.close();
+  const second = open();
+  try {
+    const reopened = make(second);
+    responses.download = { sample: audio('C') };
+    const count = calls.length;
+    const result = await reopened.run({ action: 'download', id });
+    const [{ record }] = await second.clone({ op: 'list' });
+    assert.equal(record.receipt, 'cg-2');
+    assert.equal(record.durationMs, 4230);
+    assert.equal(record.pending, undefined);
+    assert.deepEqual(await reopened.media(id, 'sample'), audio('C'));
+    assert.ok((await reopened.run(accept(id))).error);
+    const saved = await reopened.run({ ...accept(id), trialRevision: result.items[0].trialRevision });
+    assert.equal(saved.items[0].available, true);
+    assert.deepEqual(calls.slice(count), ['download']);
+  } finally {
+    await second.close();
+  }
 });

@@ -48,7 +48,8 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
     detach?.();
     revision = -1;
     detach = api.onChange(apply);
-    apply(await api.list());
+    // 列表暂时不可读时仍允许打开作品，已订阅的完整快照会在队列更新时恢复。
+    await send(api.list());
   };
 
   const send = async (request: Promise<TaskSnapshot>): Promise<boolean> => {

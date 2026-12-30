@@ -1,21 +1,46 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import type { WorkspaceFile } from '@soundripple/shared';
+import type { WorkspaceAssetIssue, WorkspaceFile } from '@soundripple/shared';
 
 const digest = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex');
 
 /**
- * 仅以摘要定位受管文件，读取时检查文件内容。
+ * 仅隔离单个附件的索引、内容与访问异常。数据库或磁盘故障仍须中止加载。
+ */
+export const inspectAsset = (
+  db: DatabaseSync,
+  root: string,
+  id: string,
+  label: string
+): WorkspaceFile | WorkspaceAssetIssue => {
+  const row = db.prepare('SELECT path_key, media_type, content_hash, byte_size FROM assets WHERE id=?').get(id);
+  if (!row || row.path_key !== row.content_hash || !/^[a-f0-9]{64}$/.test(String(row.path_key)))
+    return { label, reason: 'invalid' };
+  const key = String(row.path_key);
+  const path = join(root, 'assets', key);
+  try {
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.size !== row.byte_size) return { label, key, reason: 'damaged' };
+    const data = readFileSync(path);
+    if (digest(data) !== key) return { label, key, reason: 'damaged' };
+    return { type: String(row.media_type), bytes: Uint8Array.from(data).buffer };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT') return { label, key, reason: 'missing' };
+    if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY') return { label, key, reason: 'unreadable' };
+    throw error;
+  }
+};
+
+/**
+ * 音色回放等独立读取只返回校验通过的原始文件。
  */
 export const readAsset = (db: DatabaseSync, root: string, id: string): WorkspaceFile => {
-  const row = db.prepare('SELECT path_key, media_type, content_hash FROM assets WHERE id=?').get(id);
-  if (!row || row.path_key !== row.content_hash || !/^[a-f0-9]{64}$/.test(String(row.path_key)))
-    throw new Error('文件索引无效');
-  const data = readFileSync(join(root, 'assets', String(row.path_key)));
-  if (digest(data) !== row.content_hash) throw new Error('文件校验失败');
-  return { type: String(row.media_type), bytes: Uint8Array.from(data).buffer };
+  const file = inspectAsset(db, root, id, '音色文件');
+  if ('reason' in file) throw new Error('文件校验失败');
+  return file;
 };
 
 /**

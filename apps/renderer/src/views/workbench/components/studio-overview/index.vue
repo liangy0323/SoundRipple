@@ -3,7 +3,7 @@
     <div class="studio-overview__stats">
       <div class="studio-overview__metric">
         <base-icon icon="Headphones" :size="18" />我的有声剧
-        <strong>{{ props.dramas.length }}<small>部</small></strong>
+        <strong>{{ props.dramaCount }}<small>部</small></strong>
       </div>
       <div class="studio-overview__metric">
         <base-icon icon="AudioLines" :size="18" />我的音色
@@ -64,6 +64,10 @@ interface Props {
    * 当前工作台的作品。
    */
   dramas: readonly Drama[];
+  /**
+   * 包括暂时等待恢复附件的作品。
+   */
+  dramaCount: number;
   /**
    * 已有音色数量。
    */

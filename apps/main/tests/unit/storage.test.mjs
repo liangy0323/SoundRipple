@@ -22,14 +22,14 @@ import { SettingsService } from '../../dist/modules/settings/service.js';
 const yes = async () => true;
 const noop = () => {};
 const work = { kind: 'work', title: '迁移测试', cover: 'door' };
-const setup = (t) => {
+const setup = (t, notify = noop) => {
   const base = mkdtempSync(join(tmpdir(), 'sr-storage-'));
   const db = new DatabaseSync(join(base, 'settings.sqlite'));
   const original = join(base, 'media');
   const legacy = join(base, 'legacy');
   const target = join(base, '新工作区 测试');
   const service = new SettingsService(db, {}, original);
-  const create = () => new WorkspaceManager(() => service, legacy, false, noop);
+  const create = () => new WorkspaceManager(() => service, legacy, false, notify);
   const manager = create();
   t.after(async () => {
     await manager.close();
@@ -38,6 +38,41 @@ const setup = (t) => {
   });
   return { manager, create, service, base, legacy, original, target };
 };
+
+for (const choice of ['取消', '切换', '回滚']) {
+  test('工作目录 · 确认期间完成的分析在' + choice + '后仍能读到同一份结果', { timeout: 10000 }, async (t) => {
+    const done = Promise.withResolvers();
+    const { manager, service, original, target } = setup(t, (state) => {
+      if (state.tasks.some((row) => row.status === 'done')) done.resolve();
+    });
+    await manager.move(original, true, yes, noop);
+    const { id, episodeIds } = await manager.request('save', { ...work, episode: { title: '开场', script: '你好。' } });
+    const input = { dramaId: id, episodeId: episodeIds[0], sourceRev: 1, mode: 'prepare', operationId: randomUUID() };
+    await manager.request('tasks', { action: 'start', input });
+    if (choice === '回滚')
+      t.mock.method(service, 'activateRoot', () => {
+        throw new Error('提交失败');
+      });
+    let result;
+    const move = manager.move(
+      target,
+      false,
+      async () => {
+        await done.promise;
+        result = manager.request('tasks', { action: 'result', input });
+        await assert.rejects(manager.request('tasks', { action: 'clear' }), /正在切换/);
+        return choice !== '取消';
+      },
+      noop
+    );
+    if (choice === '回滚') await assert.rejects(move, /提交失败/);
+    else await move;
+    assert.equal(manager.source().root, choice === '切换' ? target : original);
+    const lines = await result;
+    assert.equal(lines.length, 1);
+    assert.deepEqual(lines, (await manager.request('load')).dramas[0].episodes[0].preparation.lines);
+  });
+}
 
 test('工作目录 · 首次选择、复制媒体及任务、重开、回收和恢复默认', async (t) => {
   const { manager, service, create, original, target } = setup(t);
@@ -84,6 +119,45 @@ test('工作目录 · 首次选择、复制媒体及任务、重开、回收和�
   } finally {
     await resumed.close();
   }
+});
+
+test('工作目录 · 损坏作品不可被覆盖，迁移阻断后原库仍可读，恢复后重新核对标识和内容', async (t) => {
+  const { manager, original, target } = setup(t);
+  await manager.move(original, true, yes, noop);
+  const cover = { type: 'image/png', bytes: new TextEncoder().encode('图一').buffer };
+  const { id } = await manager.request('save', { ...work, cover });
+  const other = await manager.request('save', work);
+  const folder = join(original, 'workspace', 'assets');
+  const path = join(folder, readdirSync(folder)[0]);
+  writeFileSync(path, '图二');
+  const snapshot = await manager.request('load');
+  assert.equal(snapshot.unavailable[0].id, id);
+  assert.equal(snapshot.dramas[0].id, other.id);
+  await assert.rejects(manager.request('save', { ...work, id }));
+  await assert.rejects(manager.request('save', { kind: 'archive', id }));
+  await assert.rejects(manager.move(target, false, yes, noop));
+  assert.equal(manager.source().root, original);
+  assert.equal((await manager.request('load')).unavailable[0].id, id);
+  await manager.request('save', { ...work, id: other.id, title: '继续编辑' });
+  const marker = join(original, 'workspace', '.soundripple-id');
+  const identity = readFileSync(marker);
+  writeFileSync(marker, 'other-volume');
+  await assert.rejects(manager.request('load', { retry: id }));
+  writeFileSync(marker, identity);
+  writeFileSync(path, '图一');
+  const recovered = await manager.request('load', { retry: id });
+  assert.deepEqual(
+    recovered.dramas.map((row) => row.id),
+    [id]
+  );
+  assert.deepEqual(recovered.dramas[0].cover, cover);
+  await manager.request('save', { ...work, cover, id, title: '重新打开' });
+  await manager.move(target, false, yes, noop);
+  assert.equal(manager.source().root, target);
+  assert.deepEqual((await manager.request('load')).dramas.map((row) => row.dramaTitle).sort(), [
+    '继续编辑',
+    '重新打开',
+  ]);
 });
 
 test('工作目录 · 旧版分离路径优先，取消和设置提交失败均可继续写入原库', async (t) => {

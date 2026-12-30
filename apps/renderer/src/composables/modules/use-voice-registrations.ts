@@ -5,7 +5,10 @@ import type { Voice } from '@/types';
 export const isRegistering = (item: CloneSummary): boolean =>
   item.sameAccount && (item.stage === 'registering' || item.stage === 'processing');
 
-/** 跟随工作区恢复注册。主进程一次只处理一项音色操作，自动查询让位给用户操作。 */
+/**
+ * 跟随工作区恢复注册。主进程一次只处理一项音色操作，自动查询让位给用户操作。
+ * macOS 重建窗口时，上个窗口提交的试听可能还在执行，只读本机状态直到操作结束。
+ */
 export const useVoiceRegistrations = (
   voices: ShallowRef<readonly Voice[]>,
   request: (command: CloneCommand) => Promise<CloneResult>
@@ -56,7 +59,7 @@ export const useVoiceRegistrations = (
     (items) => {
       const pending = new Set<string>();
       for (const { clone } of items) {
-        if (!clone || !isRegistering(clone)) continue;
+        if (!clone || (!clone.busy && !isRegistering(clone))) continue;
         pending.add(clone.id);
         if (registrationIssues.has(clone.id)) continue;
         const job = queue.get(clone.id);
