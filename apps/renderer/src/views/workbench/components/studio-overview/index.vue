@@ -54,6 +54,7 @@
 </template>
 
 <script setup lang="ts">
+import { useStudioStore } from '@/stores';
 import type { CreationActivity, Drama } from '@/types';
 
 /**
@@ -79,6 +80,7 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const studio = useStudioStore();
 
 const thisYear = new Date().getFullYear();
 const year = ref(thisYear);
@@ -86,7 +88,10 @@ const year = ref(thisYear);
 const minutes = computed(() => {
   let seconds = 0;
   for (const drama of props.dramas) {
-    for (const episode of drama.episodes) seconds += episode.duration ?? 0;
+    for (const episode of drama.episodes) {
+      const master = studio.masterFor(drama.id, episode.id);
+      seconds += master ? master.durationMs / 1000 : (episode.duration ?? 0);
+    }
   }
   return Math.floor(seconds / 60);
 });

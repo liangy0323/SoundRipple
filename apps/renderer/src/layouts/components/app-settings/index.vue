@@ -125,8 +125,8 @@
           </template>
 
           <section v-else-if="settingsTab === 'export'" class="settings-section">
-            <h2>成片与字幕</h2>
-            <settings-row label="音频格式" description="分轨打包保留人声（含随段场景声）、独立音效与背景音乐">
+            <h2>导出偏好（仅保存，暂不应用）</h2>
+            <settings-row label="音频格式" description="当前仅支持导出整集 WAV 音频">
               <base-segmented
                 :model-value="exportConfig.defaultFormat"
                 :options="exportFormatOptions"
@@ -135,7 +135,7 @@
               />
             </settings-row>
 
-            <settings-row label="响度标准化" description="统一成片的整体音量">
+            <settings-row label="响度标准化" description="当前保留原始音量">
               <base-segmented
                 :model-value="exportConfig.defaultLoudness"
                 :options="loudnessOptions"
@@ -144,7 +144,7 @@
               />
             </settings-row>
 
-            <settings-row label="同步导出字幕" description="根据最终混音时间轴生成同名 .lrc 文件">
+            <settings-row label="同步导出字幕" description="暂不生成 LRC 字幕，可在制作台单独导出演绎稿 TXT">
               <base-switch
                 :model-value="exportConfig.exportLrcSubtitle"
                 aria-label="同步导出同名 .lrc 时间轴字幕"
@@ -343,7 +343,7 @@ const tabs: ReadonlyArray<{
     group: '应用',
     label: '导出设置',
     icon: 'FolderOutput',
-    description: '设置单集导出的默认参数。当前仅保存偏好，成片导出尚未接入。',
+    description: '在单集回听页点「导出成品」，可将原始 WAV 文件另存到工作目录以外的位置。',
   },
   {
     id: 'storage',
@@ -422,7 +422,6 @@ const workspaceSubDirs = computed(() => {
       purpose: '数据库、原稿、封面和任务进度',
       path: settingsStore.snapshot.workspaceDirectory,
     },
-    { name: 'exports', label: '成品', purpose: '工作目录内的导出文件', path: root + separator + 'exports' },
     { name: 'projects', label: '有声剧工程', purpose: '工程媒体文件', path: `${root}${separator}projects` },
     { name: 'voices', label: '音色干声', purpose: '保存音色参考干声', path: `${root}${separator}voices` },
     { name: 'imports', label: '本地素材', purpose: '保存导入素材副本', path: root + separator + 'imports' },

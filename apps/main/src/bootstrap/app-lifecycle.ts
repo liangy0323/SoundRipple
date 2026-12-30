@@ -2,6 +2,7 @@ import { app, dialog } from 'electron';
 
 import { DEV_APP_USER_MODEL_ID, ENABLE_DEV_LOGS, PROD_APP_USER_MODEL_ID } from '@/constants';
 import { flushDevLogs, initDevLogs, logDiagnostic } from '@/infrastructure/logging';
+import { registerPlaybackScheme } from '@/infrastructure/playback';
 import { openMainWindow } from '@/infrastructure/window';
 import { registerIpcHandlers } from '@/ipc';
 import { isDev } from '@/utils';
@@ -40,6 +41,7 @@ export const startMainApplication = (): void => {
     return;
   }
 
+  registerPlaybackScheme();
   if (initDevLogs(app.isPackaged, process.env, ENABLE_DEV_LOGS)) setupLogShutdown();
 
   app.on('window-all-closed', () => {

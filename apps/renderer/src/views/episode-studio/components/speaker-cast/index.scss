@@ -1,8 +1,10 @@
 .speaker-cast {
   padding: 0 var(--desk-pad) 20px;
+  font-size: var(--font-size-md);
   &__head,
   &__row,
-  &__voice {
+  &__title,
+  &__expander {
     display: flex;
     gap: 12px;
     align-items: center;
@@ -10,7 +12,6 @@
   &__head {
     justify-content: space-between;
     margin-bottom: 18px;
-    font-size: var(--font-size-md);
     color: var(--text-secondary);
   }
   &__row {
@@ -18,18 +19,52 @@
     background: var(--bg-card);
     padding: 16px;
     margin-bottom: 10px;
+    &--new {
+      background: var(--color-primary-soft);
+      .speaker-cast__title small {
+        color: var(--color-primary);
+      }
+    }
   }
-  &__avatar {
+  &__avatar,
+  &__icon {
     width: 44px;
     flex: none;
   }
-  &__name {
+  &__icon {
     display: grid;
+    place-items: center;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--bg-workspace);
+    color: var(--color-primary);
+  }
+  &__select {
+    width: min(144px, 30%);
+    font-size: var(--font-size-md);
+  }
+  &__expander {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    color: var(--text-secondary);
+    padding: 8px 0;
+    margin: 10px 0;
+    gap: 4px;
+    &:hover {
+      color: var(--text-primary);
+    }
+  }
+  &__info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 4px;
     flex: 1;
     min-width: 0;
   }
-  strong {
+  strong,
+  small {
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
@@ -39,13 +74,7 @@
     font-size: var(--font-size-md);
     color: var(--text-muted);
   }
-  &__voice {
-    flex: 1;
-    color: var(--text-secondary);
-    font-size: var(--font-size-md);
-  }
-  &__form {
-    display: grid;
-    gap: 10px;
+  &__warning {
+    color: var(--status-warning);
   }
 }

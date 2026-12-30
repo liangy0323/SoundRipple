@@ -22,7 +22,7 @@ export const getBaseConfig = (mode: RendererEnvMode): RsbuildConfig => {
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
-    "media-src 'self' data: blob:",
+    "media-src 'self' data: blob: soundripple://master",
     "font-src 'self' data:",
     "worker-src 'self' blob:",
     isDev

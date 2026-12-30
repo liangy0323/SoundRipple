@@ -1,4 +1,5 @@
-import type { LineRange } from './studio-tasks';
+import type { LineRange, TaskStart } from './studio-tasks';
+import type { ProductionMaster, ProductionPreview, ProductionTarget } from './production';
 
 /**
  * 受管文件只传内容，不接收磁盘路径。
@@ -185,6 +186,51 @@ export interface WorkspaceEpisode {
 }
 
 /**
+ * 原稿正文只从单集读取。校对前后各保存一组原文区间，允许撤销最近一次编辑。
+ */
+export interface WorkspacePreparation {
+  /**
+   * 只关联当前版本已发布、可播放的成片。
+   */
+  master?: ProductionMaster;
+  /**
+   * 当前校对结果，按原文顺序排列。
+   */
+  lines: LineRange[];
+  /**
+   * 返回制作台时恢复到哪一步。
+   */
+  stage: 'cast' | 'review' | 'produce' | 'done';
+  /**
+   * 已通过编导分析，区别于旧版本地分句。
+   */
+  directed?: boolean;
+  /**
+   * 当前发布的编导稿版本。
+   */
+  scriptRev?: number;
+  /**
+   * 当前剧本内的校对版本，未编辑时为零。
+   */
+  reviewRev?: number;
+  /**
+   * 最近一次分配或拆分前的台词。
+   */
+  previous?: LineRange[];
+}
+
+/**
+ * 仅润色操作可提交配音用词，其他编辑仍只使用原文位置和说话人。
+ */
+export type ReviewEdit =
+  | { action: 'polish'; changes: { start: number; text: string }[] }
+  | { action: 'restore'; start: number }
+  | { action: 'open' | 'undo' | 'confirm' | 'skipAuthorNote' }
+  | { action: 'delete'; starts: number[] }
+  | { action: 'assign'; starts: number[]; speaker: string }
+  | { action: 'split'; start: number; offset: number; first: string; second: string };
+
+/**
  * 打开工作区时恢复的作品。
  */
 export interface WorkspaceDrama {
@@ -218,7 +264,7 @@ export interface WorkspaceDrama {
   episodes: (WorkspaceEpisode & {
     id: string;
     sourceRev: number;
-    preparation?: { lines: LineRange[]; stage: 'cast' | 'review' | 'produce' | 'done' };
+    preparation?: WorkspacePreparation;
   })[];
   /**
    * 整本原稿。
@@ -293,6 +339,24 @@ export interface WorkspaceSnapshot {
 }
 
 /**
+ * 只对用户正在查看的候选人执行关联。
+ */
+export interface CastCandidate {
+  /**
+   * 只关联当前单集内的同名候选。
+   */
+  episodeId: string;
+  /**
+   * 当前已经发布的剧本版本。
+   */
+  scriptRev: number;
+  /**
+   * 编导提议的称呼，与用户新建的角色名可以不同。
+   */
+  name: string;
+}
+
+/**
  * 每次仅提交一项业务变更。新建作品可同时添加首份原稿。
  */
 export type WorkspaceCommand =
@@ -305,17 +369,64 @@ export type WorkspaceCommand =
       episode?: WorkspaceEpisode & { file?: WorkspaceFile };
     }
   | { kind: 'outline'; id: string; previous: readonly number[]; headings: readonly number[] }
-  | { kind: 'confirm'; id: string; headings: readonly number[] }
-  | { kind: 'character'; id: string; character: Omit<WorkspaceCharacter, 'id'> & { id?: string } }
+  | { kind: 'confirm'; id: string; headings: readonly number[]; approved?: readonly number[] }
+  | {
+      kind: 'character';
+      id: string;
+      character: Omit<WorkspaceCharacter, 'id'> & { id?: string };
+      candidate?: CastCandidate;
+    }
+  | { kind: 'link'; id: string; characterId: string; candidate: CastCandidate }
+  | (ProductionTarget & { kind: 'review'; edit: ReviewEdit })
   | { kind: 'narrator'; id: string; voiceId: string }
   | { kind: 'source'; id: string; episodeId: string; script: string }
   | { kind: 'touch'; id: string; episodeId: string }
   | { kind: 'archive'; id: string };
 
 /**
+ * 内容建议使用当前选区内的序号，从 1 开始，不允许模型指定原文偏移。
+ */
+export interface ContentSuggestion {
+  /** 选区内序号。 */
+  index: number;
+  /** 推测的风险及修改理由。 */
+  reason: string;
+  /** 建议配音稿。 */
+  text: string;
+}
+
+/**
+ * 主进程按选区读取台词，返回归属或内容建议。
+ */
+export type ReviewQuestion = ProductionTarget & {
+  starts: number[];
+  instruction: string;
+  director: NonNullable<TaskStart['director']>;
+};
+
+/**
+ * 只指定用户确认的模型、目录和候选批次。原文由工作区从原始导入文件重新定位。
+ */
+export type ManuscriptQuestion = {
+  id: string;
+  headings: readonly number[];
+  offset: number;
+  total: number;
+  director: NonNullable<TaskStart['director']>;
+};
+
+/**
  * 落库后返回稳定标识及创作日。
  */
 export interface WorkspaceReceipt {
+  /**
+   * 仅在校对事务提交后回传当前版本。
+   */
+  review?: WorkspacePreparation;
+  /**
+   * 只回传本次关联的分句，其他人工校对保留。
+   */
+  linked?: LineRange[];
   /**
    * 编辑后实际生效的原稿版本。
    */
@@ -342,6 +453,24 @@ export interface WorkspaceReceipt {
  * 仅允许打开工作区和提交指定的业务变更。
  */
 export interface WorkspaceAPI {
+  /**
+   * 核对实际引用版本，保留不可用的原引用供创作者重选。
+   */
+  invalidBindings: (id: string) => Promise<{ speaker: string; voiceId: string }[]>;
+  /**
+   * 用户明确确认后才请求选区建议，返回空串表示无法统一判断。
+   */
+  suggestSpeaker: (question: ReviewQuestion) => Promise<string>;
+  /** 只复核用户指定的台词，返回逐句建议。 */
+  reviewContent: (question: ReviewQuestion) => Promise<ContentSuggestion[]>;
+  /**
+   * 只复核一批疑似杂讯，返回原候选编号，确认生成剧集前不写入。
+   */
+  reviewManuscript: (question: ManuscriptQuestion) => Promise<number[]>;
+  /**
+   * 从本地校对稿重新核对录制范围。只读，不提交生成任务。
+   */
+  previewProduction: (target: ProductionTarget) => Promise<ProductionPreview>;
   /**
    * 首次打开时开发版可载入展示音色。重试只读取指定作品，保留其余编辑会话。
    */

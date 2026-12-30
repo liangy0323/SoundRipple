@@ -15,6 +15,8 @@
     </div>
     <startup-check-dialog @open="isSettingsOpen = true" />
     <base-toast v-model="startupError" tone="danger" />
+    <base-toast v-model="studio.masterIssue" tone="warning" />
+    <base-toast v-model="jobs.exportIssue" tone="warning" :duration="5500" />
     <storage-progress v-if="settings.storageProgress" :progress="settings.storageProgress" />
     <work-dialog />
     <base-dialog v-model="jobs.error" title="后台任务操作未完成">
@@ -69,9 +71,10 @@ import logo from '@/assets/images/soundripple.svg';
 
 const AppSettings = defineAsyncComponent(() => import('./layouts/components/app-settings/index.vue'));
 
-// 验收页和示例数据仅用于开发，默认启动时直接展示工作台。
+// 示例只用于显式打开的浏览器预览。桌面开发版与正式版都读取各自的作品库。
+const previewMode = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('preview');
 const preview =
-  process.env.NODE_ENV === 'development' && new URLSearchParams(window.location.search).get('preview') === 'components'
+  process.env.NODE_ENV === 'development' && previewMode === 'components'
     ? defineAsyncComponent(() => import('./views/component-preview/index.vue'))
     : null;
 
@@ -123,13 +126,14 @@ const initialize = async (): Promise<void> => {
       return;
     }
     setup.value = undefined;
-    if (process.env.NODE_ENV === 'development') {
+    if (process.env.NODE_ENV === 'development' && !window.electronAPI && previewMode === 'workbench') {
       const examples = await import('./views/component-preview/workbench');
-      await studio.initialize(examples.previewDramas, examples.previewVoices, examples.createPreviewActivity());
+      studio.dramas = examples.previewDramas;
+      studio.voices = examples.previewVoices;
+      studio.activity = examples.createPreviewActivity();
       examples.seedPreviewSessions(studio);
     } else {
-      if (!window.electronAPI?.workspace) throw new Error('缺少本地存储服务');
-      await studio.initialize([], [], {});
+      await studio.initialize();
     }
     ready.value = true;
     void checkStartup();

@@ -109,7 +109,7 @@
                 </span>
                 <span class="character-card__voice">
                   <base-icon icon="AudioLines" :size="14" />
-                  <span>{{ availableVoices.get(item.voiceId)?.name ?? '音色不可用，请重新选择' }}</span>
+                  <span>{{ studio.castVoice(drama.id, item)?.name ?? '音色不可用，请重新选择' }}</span>
                 </span>
               </span>
               <base-icon icon="TextPen" />
@@ -129,24 +129,7 @@
         </sound-empty>
       </div>
 
-      <base-dialog v-model="showCharacter" :title="characterId ? '编辑角色' : '添加角色'">
-        <div class="page-drama-workspace__form">
-          <label for="character-name">角色名称</label>
-          <base-input id="character-name" v-model="name" autofocus clearable placeholder="输入角色名称" />
-          <small v-if="duplicate">请使用与旁白及其他角色不同的称呼。</small>
-          <span>角色类型</span>
-          <base-segmented v-model="characterRole" :options="characterRoles" aria-label="角色类型" />
-          <label for="character-voice">配音员</label>
-          <character-voice-picker v-model="voiceId" />
-          <label for="character-description">角色简介（选填）</label>
-          <base-textarea id="character-description" v-model="description" placeholder="角色的身份、性格、说话习惯等" />
-          <small v-if="!studio.isLocal(drama.id)">示例作品仅在本次会话中保留。</small>
-        </div>
-        <template #footer>
-          <base-button @click="showCharacter = false">取消</base-button>
-          <base-button variant="primary" :disabled="!canSaveCharacter" @click="handleSaveCharacter">保存</base-button>
-        </template>
-      </base-dialog>
+      <character-dialog v-model="showCharacter" :drama="drama" :character="selectedCharacter" />
     </template>
     <sound-empty v-else class="page__body" title="找不到该作品">
       <base-button variant="ghost" @click="router.replace({ name: 'dramas' })">查看全部作品</base-button>
@@ -157,7 +140,7 @@
 <script setup lang="ts">
 import SoundEmpty from '@/components/business/sound-empty/index.vue';
 import CreationEntries from '@/components/business/creation-entries/index.vue';
-import CharacterVoicePicker from '@/components/business/character-voice-picker/index.vue';
+import CharacterDialog from '@/components/business/character-dialog/index.vue';
 import DramaHero from './components/drama-hero/index.vue';
 import EpisodeList from './components/episode-list/index.vue';
 import { useStudioStore } from '@/stores';
@@ -166,14 +149,10 @@ import type { CreationMode, DramaCharacter } from '@/types';
 const route = useRoute();
 const router = useRouter();
 const studio = useStudioStore();
-const { dramas, availableVoices } = storeToRefs(studio);
-const { openWork, updateDrama } = studio;
+const { dramas } = storeToRefs(studio);
+const { openWork } = studio;
 
 const tabs = ['剧集管理', '角色管理'];
-const characterRoles = [
-  { value: 'lead', label: '主角' },
-  { value: 'supporting', label: '配角' },
-];
 const orders = [
   { value: 'asc', label: '集数正序' },
   { value: 'desc', label: '集数倒序' },
@@ -183,22 +162,18 @@ const order = ref('asc');
 const panelId = useId();
 const active = ref(0);
 const showCharacter = ref(false);
-const characterId = ref('');
-const characterRole = ref<DramaCharacter['role']>('supporting');
-const voiceId = ref('');
-const name = ref('');
-const description = ref('');
+const selectedCharacter = shallowRef<DramaCharacter>();
 
 const drama = computed(() => dramas.value.find((item) => item.id === route.params.dramaId));
 const hasContent = computed(() => !!drama.value?.episodes.length || !!drama.value?.manuscript);
-const duplicate = computed(
-  () =>
-    name.value.trim() === '旁白' ||
-    drama.value?.characters.some((row) => row.id !== characterId.value && row.name === name.value.trim())
+watch(
+  [drama, () => studio.availableVoices],
+  ([item]) => {
+    if (item?.characters.length) void studio.checkBindings(item.id);
+  },
+  { immediate: true }
 );
-const canSaveCharacter = computed(
-  () => !duplicate.value && !!name.value.trim() && availableVoices.value.has(voiceId.value)
-);
+
 const sortedCharacters = computed(() => {
   const characters = drama.value?.characters ?? [];
   return [...characters].sort((a, b) => Number(b.role === 'lead') - Number(a.role === 'lead'));
@@ -223,28 +198,8 @@ const handleEntry = (entry: Exclude<CreationMode, 'new'>): void => {
 };
 
 const handleCharacter = (item?: DramaCharacter): void => {
-  characterId.value = item?.id ?? '';
-  characterRole.value = item?.role ?? 'supporting';
-  voiceId.value = item?.voiceId ?? '';
-  name.value = item?.name ?? '';
-  description.value = item?.description ?? '';
+  selectedCharacter.value = item;
   showCharacter.value = true;
-};
-
-const handleSaveCharacter = async (): Promise<void> => {
-  const item = drama.value;
-  if (!item || !canSaveCharacter.value) return;
-  const role: DramaCharacter = {
-    id: characterId.value || crypto.randomUUID(),
-    name: name.value.trim(),
-    role: characterRole.value,
-    voiceId: voiceId.value,
-    description: description.value.trim(),
-  };
-  const roles = item.characters;
-  const characters = characterId.value ? roles.map((item) => (item.id === role.id ? role : item)) : [...roles, role];
-  if (!(await updateDrama({ ...item, characters, edited: '刚刚编辑' }))) return;
-  showCharacter.value = false;
 };
 </script>
 

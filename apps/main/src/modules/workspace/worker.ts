@@ -1,15 +1,36 @@
-import type { ArkVoice } from '@soundripple/shared';
+import type {
+  ArkVoice,
+  ManuscriptQuestion,
+  ProductionTarget,
+  RecordingDiagnostic,
+  ReviewQuestion,
+} from '@soundripple/shared';
+import { RecordingFailure } from '../production/failure';
+import { previewProduction } from './preview';
 import { statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { CloneStorageCommand } from '@/types';
+import type {
+  CloneStorageCommand,
+  DirectorResult,
+  DirectorRunner,
+  RecordingProvider,
+  RecordingResult,
+  WorkspaceRequest,
+} from '@/types';
 import { StudioQueue } from '@/modules/studio-tasks/scheduler';
 import { parentPort, workerData } from 'node:worker_threads';
 import {
   cloneStorage,
+  deliveredPath,
+  exportTitle,
+  findMaster,
+  invalidBindings,
   isSampleCatalog,
   isWorkspaceCommand,
   openDatabase,
   readWorkspace,
+  readReviewInput,
+  readManuscriptInput,
   saveWorkspace,
   seedSamples,
 } from '@/infrastructure/database';
@@ -37,32 +58,123 @@ if (verifying) {
   }
 }
 const unavailable = new Set<string>();
-const queue = new StudioQueue(db, (snapshot) => parentPort?.postMessage({ snapshot }));
+// 编导通道只在主进程和工作区之间传递，窗口订阅仅收到任务摘要。
+let sequence = 0;
+let pending: { token: number; finish: (result?: DirectorResult, error?: string) => void } | undefined;
+const analyze: DirectorRunner = (input, scope, signal) =>
+  new Promise((resolve, reject) => {
+    const token = ++sequence;
+    const abort = () => {
+      parentPort?.postMessage({ cancelDirector: token });
+      finish(undefined, 'DIRECTOR_INTERRUPTED');
+    };
+    const finish = (result?: DirectorResult, error?: string) => {
+      signal.removeEventListener('abort', abort);
+      pending = undefined;
+      if (result) resolve(result);
+      else reject(new Error(error ?? 'DIRECTOR_INTERRUPTED'));
+    };
+    pending = { token, finish };
+    signal.addEventListener('abort', abort, { once: true });
+    parentPort?.postMessage({ director: { token, input, scope } });
+  });
+const requests = new Map<
+  number,
+  (result?: RecordingResult, error?: string, diagnostic?: RecordingDiagnostic) => void
+>();
+const record: RecordingProvider = (input, signal) =>
+  new Promise((resolve, reject) => {
+    const token = ++sequence;
+    const abort = () => {
+      parentPort?.postMessage({ cancelRecording: token });
+      finish(undefined, 'RECORDING_INTERRUPTED');
+    };
+    const finish = (result?: RecordingResult, error?: string, diagnostic?: RecordingDiagnostic) => {
+      requests.delete(token);
+      signal.removeEventListener('abort', abort);
+      if (result) resolve(result);
+      else if (diagnostic && error) reject(new RecordingFailure(error, diagnostic));
+      else reject(new Error(error ?? 'RECEIPT_UNKNOWN'));
+    };
+    requests.set(token, finish);
+    signal.addEventListener('abort', abort, { once: true });
+    parentPort?.postMessage({ recording: { token, input } });
+  });
+const queue = new StudioQueue(db, (snapshot) => parentPort?.postMessage({ snapshot }), undefined, analyze, {
+  root,
+  record,
+});
 
 // 单线程顺序执行，窗口线程不参与磁盘访问。错误只返回类别，避免泄露文件路径和正文。
 parentPort?.on(
   'message',
-  (request: {
+  async (request: {
     key: number;
-    kind: 'load' | 'save' | 'close' | 'tasks' | 'clone';
+    kind: WorkspaceRequest | 'close' | 'director' | 'recording';
+    result?: DirectorResult | RecordingResult;
+    diagnostic?: RecordingDiagnostic;
+    error?: string;
     data: unknown;
     speaker?: ArkVoice;
     scope?: string;
+    systemIds?: readonly string[];
   }) => {
     const { key, kind, data } = request;
+    if (kind === 'director') {
+      if (pending?.token === key) pending.finish(request.result as DirectorResult | undefined, request.error);
+      return;
+    }
+    if (kind === 'recording') {
+      requests.get(key)?.(request.result as RecordingResult | undefined, request.error, request.diagnostic);
+      return;
+    }
     if (kind === 'close') {
-      queue.close();
+      await queue.close();
       db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       db.close();
       parentPort?.close();
       return;
     }
     try {
-      if (kind === 'clone') {
+      if (kind === 'bindings' && typeof data === 'string') {
+        parentPort?.postMessage({ key, result: invalidBindings(db, data, request.scope) });
+      } else if (kind === 'production') {
+        const target = data as ProductionTarget;
+        if (unavailable.has(target.id)) throw new Error('作品不可用');
+        const result = previewProduction(db, target, request.scope ?? '', request.systemIds ?? [], root);
+        parentPort?.postMessage({ key, result });
+      } else if (kind === 'exportTitle' || kind === 'exportMaster' || kind === 'revealExport') {
+        verifyLocation(true);
+        if (kind === 'exportMaster') {
+          const { masterId, target } = data as { masterId: string; target: string };
+          parentPort?.postMessage({ key, result: queue.exportMaster(masterId, target) });
+        } else {
+          const id = String(data);
+          const result = kind === 'exportTitle' ? exportTitle(db, root, id) : deliveredPath(db, id);
+          parentPort?.postMessage({ key, result });
+        }
+      } else if (kind === 'playback' && typeof data === 'string') {
+        verifyLocation(true);
+        const media = findMaster(db, root, data);
+        if (!media) throw new Error('成片不可用');
+        parentPort?.postMessage({ key, result: { path: media.path, size: media.size } });
+      } else if (kind === 'manuscriptInput') {
+        const question = data as ManuscriptQuestion;
+        if (unavailable.has(question.id)) throw new Error('作品不可用');
+        parentPort?.postMessage({ key, result: readManuscriptInput(db, question) });
+      } else if (kind === 'reviewInput' || kind === 'contentInput') {
+        const question = data as ReviewQuestion;
+        if (unavailable.has(question.id)) throw new Error('作品不可用');
+        parentPort?.postMessage({ key, result: readReviewInput(db, question, kind === 'contentInput') });
+      } else if (kind === 'clone') {
         parentPort?.postMessage({ key, result: cloneStorage(db, root, data as CloneStorageCommand) });
       } else if (kind === 'tasks') {
         const { action, input } = data as { action: string; input: unknown };
-        parentPort?.postMessage({ key, result: queue.request(action, input) });
+        if (action === 'start') {
+          verifyLocation(true);
+          if (unavailable.has((input as { dramaId: string }).dramaId)) throw new Error('作品不可用');
+        }
+        parentPort?.postMessage({ key, result: queue.request(action, input, request.scope, request.systemIds) });
       } else if (kind === 'load') {
         verifyLocation(true);
         let retry: string | undefined;
@@ -87,7 +199,7 @@ parentPort?.on(
         if (data.id && unavailable.has(data.id)) throw new Error('请先恢复作品附件');
         parentPort?.postMessage({
           key,
-          result: saveWorkspace(db, root, data, development, request.speaker, request.scope),
+          result: saveWorkspace(db, root, data, development, request.speaker, request.scope, request.systemIds),
         });
         if (data.kind === 'archive') queue.sync();
       }

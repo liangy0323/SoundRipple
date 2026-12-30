@@ -1,3 +1,4 @@
+import { validSpokenText } from '@soundripple/shared';
 import type { WorkspaceCommand, WorkspaceFile, WorkspaceVoice } from '@soundripple/shared';
 
 const record = (value: unknown): value is Record<string, unknown> =>
@@ -5,7 +6,62 @@ const record = (value: unknown): value is Record<string, unknown> =>
 
 const text = (value: unknown): value is string => typeof value === 'string' && !value.includes('\0');
 const key = (value: unknown): boolean => text(value) && !!value.trim() && value.length <= 128;
+const candidate = (value: unknown): boolean =>
+  record(value) &&
+  key(value.episodeId) &&
+  key(value.name) &&
+  Number.isSafeInteger(value.scriptRev) &&
+  Number(value.scriptRev) > 0;
 const offsets = (value: unknown): boolean => Array.isArray(value) && value.every(Number.isSafeInteger);
+const position = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+// 仅润色允许提交逐句替换文本，所有操作都拒绝夹带校对状态字段。
+const reviewEdit = (edit: unknown): boolean => {
+  if (!record(edit)) return false;
+  const fields = Object.keys(edit).length;
+  switch (edit.action) {
+    case 'restore':
+      return fields === 2 && position(edit.start);
+    case 'polish':
+      return (
+        fields === 2 &&
+        Array.isArray(edit.changes) &&
+        edit.changes.length > 0 &&
+        edit.changes.length <= 100 &&
+        edit.changes.every(
+          (item) => record(item) && Object.keys(item).length === 2 && position(item.start) && validSpokenText(item.text)
+        ) &&
+        new Set(edit.changes.map((item) => item.start)).size === edit.changes.length
+      );
+    case 'open':
+    case 'skipAuthorNote':
+    case 'confirm':
+    case 'undo':
+      return fields === 1;
+    case 'delete':
+    case 'assign':
+      return (
+        (edit.action === 'delete' ? fields === 2 : fields === 3 && key(edit.speaker)) &&
+        Array.isArray(edit.starts) &&
+        edit.starts.length > 0 &&
+        edit.starts.every(position) &&
+        new Set(edit.starts).size === edit.starts.length
+      );
+    case 'split':
+      return (
+        fields === 5 &&
+        position(edit.start) &&
+        position(edit.offset) &&
+        edit.offset > 0 &&
+        key(edit.first) &&
+        key(edit.second)
+      );
+    default:
+      return false;
+  }
+};
+
 const file = (value: unknown): value is WorkspaceFile =>
   record(value) &&
   value.bytes instanceof ArrayBuffer &&
@@ -59,19 +115,34 @@ export const isWorkspaceCommand = (input: unknown): input is WorkspaceCommand =>
       const role = input.character;
       return (
         record(role) &&
+        (input.candidate === undefined || (role.id === undefined && candidate(input.candidate))) &&
         (role.id === undefined || key(role.id)) &&
         text(role.name) &&
+        !!role.name.trim() &&
+        role.name.trim() !== '旁白' &&
         text(role.description) &&
         (role.role === 'lead' || role.role === 'supporting') &&
         key(role.voiceId)
       );
     }
+    case 'link':
+      return key(input.characterId) && candidate(input.candidate);
+    case 'review':
+      return (
+        Object.keys(input).length === 7 &&
+        key(input.episodeId) &&
+        position(input.sourceRev) &&
+        input.sourceRev > 0 &&
+        position(input.scriptRev) &&
+        position(input.reviewRev) &&
+        reviewEdit(input.edit)
+      );
     case 'narrator':
       return key(input.voiceId);
     case 'outline':
       return offsets(input.previous) && offsets(input.headings);
     case 'confirm':
-      return offsets(input.headings);
+      return offsets(input.headings) && (input.approved === undefined || offsets(input.approved));
     case 'source':
       return key(input.episodeId) && text(input.script);
     case 'touch':

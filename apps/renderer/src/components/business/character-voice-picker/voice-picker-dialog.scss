@@ -62,24 +62,8 @@
     }
   }
 
-  &__row &__preview {
+  &__preview {
     width: 46px;
-    height: 46px;
-    padding: 0;
-    border-radius: 50%;
-  }
-
-  &__avatar {
-    width: 100%;
-  }
-
-  &__play {
-    display: grid;
-    place-items: center;
-    position: absolute;
-    inset: 0;
-    color: var(--color-white);
-    background: color-mix(in srgb, var(--color-black) 36%, transparent);
   }
 
   &__select {

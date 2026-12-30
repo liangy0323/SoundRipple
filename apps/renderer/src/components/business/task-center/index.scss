@@ -112,6 +112,8 @@
     &:popover-open {
       display: flex;
       flex-direction: column;
+      /* 保留浮层位移，展开时也用不透明的主题底色挡住台词。 */
+      animation-name: task-center-enter;
     }
     header,
     footer {
@@ -190,7 +192,8 @@
     }
   }
 
-  &__title {
+  &__title,
+  &__filename {
     display: block;
     max-width: 100%;
     overflow: hidden;
@@ -200,10 +203,29 @@
     color: var(--text-secondary);
   }
 
+  &__filename,
+  &__issue {
+    margin: -6px 0 10px;
+    font-size: var(--font-size-sm);
+  }
+
+  &__filename {
+    color: var(--text-muted);
+  }
+
   &__open {
     color: var(--hero-action);
     font-weight: 600;
     margin-left: auto;
     min-height: var(--control-sm);
+    &:disabled {
+      opacity: var(--disabled-opacity);
+    }
+  }
+}
+
+@keyframes task-center-enter {
+  from {
+    transform: translateY(3px);
   }
 }

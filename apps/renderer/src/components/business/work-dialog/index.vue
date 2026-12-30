@@ -96,7 +96,7 @@ const custom = shallowRef<Blob>();
 const source = ref('paste');
 const pasted = ref({ title: '', script: '' });
 const imported = ref({ title: '', script: '' });
-const local = computed(() => studio.isLocal(drama.value?.id ?? ''));
+const local = studio.isDesktop;
 const original = shallowRef<File>();
 const book = shallowRef<BookManuscript>();
 const fileKey = ref(0);

@@ -137,15 +137,6 @@
     gap: var(--gap);
     padding: 0 var(--page-scroll-end) var(--page-inset-block) var(--page-inset);
   }
-  &__form {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    small {
-      color: var(--text-muted);
-      font-size: var(--font-size-sm);
-    }
-  }
 }
 
 .character-card {

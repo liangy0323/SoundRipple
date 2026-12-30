@@ -1,0 +1,55 @@
+.voice-choice {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-inline: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-control);
+  background: var(--bg-field);
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  &__pick {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 46px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: var(--font-size-md);
+    white-space: nowrap;
+
+    > span:only-of-type {
+      margin-right: auto;
+    }
+  }
+
+  strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-primary);
+  }
+
+  &__avatar {
+    width: 38px;
+    margin-right: 8px;
+  }
+
+  &__action {
+    color: var(--color-primary);
+    margin-left: auto;
+  }
+
+  &__player {
+    --page-inset: 4px;
+    border: 0;
+    gap: 6px;
+  }
+}

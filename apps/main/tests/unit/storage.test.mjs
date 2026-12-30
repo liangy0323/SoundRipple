@@ -18,6 +18,7 @@ import test from 'node:test';
 import { openDatabase, saveWorkspace } from '../../dist/infrastructure/database/index.js';
 import { WorkspaceManager } from '../../dist/modules/workspace/manager.js';
 import { SettingsService } from '../../dist/modules/settings/service.js';
+import { waveName, waveTarget, checkDelivery } from '../../dist/modules/workspace/export-path.js';
 
 const yes = async () => true;
 const noop = () => {};
@@ -38,6 +39,34 @@ const setup = (t, notify = noop) => {
   });
   return { manager, create, service, base, legacy, original, target };
 };
+
+test('导出选址隔离受管目录及其链接，文件名兼容 Windows 设备名与中文长标题', async (t) => {
+  const { manager, original, base } = setup(t);
+  await manager.move(original, true, yes, noop);
+  const source = manager.source();
+  const title = waveName('第一部 / 第二集：' + '夜🌙'.repeat(72));
+  assert.ok(Buffer.byteLength(title) <= 255);
+  assert.ok(title.endsWith('.wav') && !title.includes('/'));
+  assert.equal(waveName('CON'), '_CON.wav');
+  const dir = join(base, '声音 资料');
+  mkdirSync(dir);
+  const selected = await waveTarget(join(dir, '雨夜'), source);
+  assert.equal(selected, await waveTarget(join(dir, '雨夜.wav'), source));
+  await assert.rejects(checkDelivery(selected));
+  writeFileSync(selected, '已保存');
+  await checkDelivery(selected);
+  for (const name of ['NUL.wav', '附件:音频.wav', '音频.mp3', '.wav'])
+    await assert.rejects(waveTarget(join(dir, name), source), /文件名/);
+  const alias = join(base, '工作区别名');
+  symlinkSync(source.directory, alias, 'junction');
+  for (const root of [alias, source.root, source.directory])
+    await assert.rejects(waveTarget(join(root, '文件.wav'), source), /工作目录以外/);
+  await assert.rejects(
+    manager.exportMaster(randomUUID(), async () => assert.fail('无成品不能选择位置')),
+    /无法读取/
+  );
+  await assert.rejects(manager.revealExport(randomUUID()), /找不到/);
+});
 
 for (const choice of ['取消', '切换', '回滚']) {
   test('工作目录 · 确认期间完成的分析在' + choice + '后仍能读到同一份结果', { timeout: 10000 }, async (t) => {

@@ -74,6 +74,17 @@
               取消标记
             </base-button>
           </div>
+          <div v-if="!fullText && plan && (plan.removed || plan.candidates.length)" class="chapter-reader__cleanup">
+            <base-icon icon="Sparkles" :size="16" />
+            <span>清洗预览 · 全书已略过 {{ plan.removed }} 行</span>
+            <cleanup-review
+              v-if="plan.candidates.length"
+              v-model="approved"
+              :drama-id="drama.id"
+              :book="book"
+              :candidates="plan.candidates"
+            />
+          </div>
           <div v-if="!current || firstEmpty" class="chapter-reader__alert" role="status">
             <base-icon icon="CircleAlert" />
             <template v-if="!current">未识别到章节，请用「补标章节」选择原稿中的标题行。</template>
@@ -84,6 +95,10 @@
           </div>
           <div class="page__body">
             <base-scrollbar :key="preview?.start ?? 'original'">
+              <details v-if="skipped.length" class="chapter-reader__skipped">
+                <summary>查看本章略过的 {{ skipped.length }} 行</summary>
+                <p v-for="(line, i) in skipped" :key="i">{{ line }}</p>
+              </details>
               <div class="chapter-reader__text">{{ preview?.script ?? book.text }}</div>
             </base-scrollbar>
           </div>
@@ -129,6 +144,8 @@
             按原著顺序，每章生成一集{{
               drama.episodes.length ? '，追加到已有 ' + drama.episodes.length + ' 集之后' : ''
             }}。生成后可回看原稿，章节目录将锁定。
+            <p v-if="plan?.removed">将按清洗预览略过 {{ plan.removed }} 行，原稿全文保留。</p>
+            <p v-if="plan && plan.candidates.length > approved.length">未勾选的疑似杂讯将保留在剧集中。</p>
             <p v-if="prefix">首章前的 {{ prefix.length.toLocaleString() }} 个字符仅保留在原稿中，不生成剧集。</p>
           </div>
           <template #footer>
@@ -148,6 +165,7 @@
 import NovelCover from '@/components/business/novel-cover/index.vue';
 import SoundEmpty from '@/components/business/sound-empty/index.vue';
 import HeadingPicker from './components/heading-picker/index.vue';
+import CleanupReview from './components/cleanup-review/index.vue';
 import { useChapterReview } from './composables/use-chapter-review';
 
 const router = useRouter();
@@ -155,6 +173,9 @@ const list = useTemplateRef<HTMLDivElement>('list');
 const {
   drama,
   book,
+  plan,
+  skipped,
+  approved,
   keyword,
   fullText,
   picking,

@@ -104,7 +104,7 @@
     <base-dialog v-model="showDelete" title="删除作品">
       <div class="page-drama-hub__confirm">
         确定删除「{{ selected?.dramaTitle }}」吗？{{
-          selected && studio.isLocal(selected.id)
+          studio.isDesktop
             ? '作品及原稿将归档并从列表移除，原始文件不受影响。'
             : '此示例将在本次会话中移除，本地文件不受影响。'
         }}

@@ -51,6 +51,14 @@ export const IPC_CHANNELS = {
    */
   TASKS_START: 'tasks:start',
   /**
+   * 为已发布成片选择导出位置。
+   */
+  TASKS_EXPORT: 'tasks:export-master',
+  /**
+   * 定位已成功交付的音频。
+   */
+  TASKS_REVEAL: 'tasks:reveal-export',
+  /**
    * 控制任务。
    */
   TASKS_CONTROL: 'tasks:control',
@@ -74,6 +82,24 @@ export const IPC_CHANNELS = {
    * 提交本地变更。
    */
   WORKSPACE_SAVE: 'workspace:save',
+  /**
+   * 只读核验本剧实际绑定的声音版本。
+   */
+  WORKSPACE_INVALID_BINDINGS: 'workspace:invalid-bindings',
+  /**
+   * 在用户选中的台词内提议说话人。
+   */
+  WORKSPACE_SUGGEST_SPEAKER: 'workspace:suggest-speaker',
+  /** 请求选区内容建议。 */
+  WORKSPACE_REVIEW_CONTENT: 'workspace:review-content',
+  /**
+   * 复核整本导入的疑似站点杂讯及作者附言。
+   */
+  WORKSPACE_REVIEW_MANUSCRIPT: 'workspace:review-manuscript',
+  /**
+   * 只读核对本集录制清单。
+   */
+  WORKSPACE_PREVIEW_PRODUCTION: 'workspace:preview-production',
   /**
    * 获取应用运行时信息（名称、版本、Electron 版本与平台）
    */

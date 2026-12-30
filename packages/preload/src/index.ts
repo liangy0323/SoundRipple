@@ -52,6 +52,8 @@ const bridge: IpcBridge = {
   tasks: {
     list: () => ipcRenderer.invoke(IPC_CHANNELS.TASKS_LIST),
     start: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_START, input),
+    exportMaster: (masterId) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_EXPORT, masterId),
+    revealExport: (id) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_REVEAL, id),
     control: (input) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_CONTROL, input),
     clearCompleted: () => ipcRenderer.invoke(IPC_CHANNELS.TASKS_CLEAR),
     result: (target) => ipcRenderer.invoke(IPC_CHANNELS.TASKS_RESULT, target),
@@ -67,6 +69,11 @@ const bridge: IpcBridge = {
    * 本地创作资料。
    */
   workspace: {
+    invalidBindings: (id) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_INVALID_BINDINGS, id),
+    reviewContent: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_REVIEW_CONTENT, question),
+    suggestSpeaker: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SUGGEST_SPEAKER, question),
+    reviewManuscript: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_REVIEW_MANUSCRIPT, question),
+    previewProduction: (target) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_PREVIEW_PRODUCTION, target),
     load: (samples) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD, samples),
     save: (command) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, command),
   },

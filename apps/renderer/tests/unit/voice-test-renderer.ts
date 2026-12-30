@@ -30,13 +30,23 @@ export const renderer = createRenderer<TestElement, TestElement>({
   setElementText: (node, text) => (node.text = text),
   setText: (node, text) => (node.text = text),
   parentNode: (node) => node.parent,
-  nextSibling: () => null,
+  nextSibling: (node) => {
+    const siblings = [...(node.parent?.children ?? [])];
+    return siblings[siblings.indexOf(node) + 1] ?? null;
+  },
   patchProp: (node, key, _, value) => {
     if (key === 'onClick' || key === 'disabled') node[key] = value;
   },
-  insert: (node, parent) => {
+  // 清单视图会切换多根节点的片段，保留锚点位置才能正确地卸载旧行。
+  insert: (node, parent, anchor) => {
+    node.parent?.children.delete(node);
     node.parent = parent;
-    parent.children.add(node);
+    if (!anchor) parent.children.add(node);
+    else {
+      const children = [...parent.children];
+      children.splice(children.indexOf(anchor), 0, node);
+      parent.children = new Set(children);
+    }
   },
   insertStaticContent: (text, parent) => {
     const node = Object.assign(new TestElement('static'), { text, parent });

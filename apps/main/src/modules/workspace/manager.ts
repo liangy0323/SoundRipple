@@ -1,12 +1,20 @@
 import { lstatSync } from 'node:fs';
 import { join } from 'node:path';
-import type { TaskSnapshot, StorageProgress } from '@soundripple/shared';
+import type {
+  ContentSuggestion,
+  ManuscriptQuestion,
+  ReviewQuestion,
+  TaskSnapshot,
+  StorageProgress,
+  TaskStart,
+} from '@soundripple/shared';
 import { isWorkspaceCommand } from '@/infrastructure/database';
-import type { StorageSource } from '@/types';
+import type { ChatConnection, DirectorRunner, RecordingProvider, ReviewInput, StorageSource } from '@/types';
 import type { SettingsService } from '../settings/service';
 import { SettingsError } from '../settings/validation';
 import { createWorkspace } from './index';
 import { destination, transfer, databaseName } from './transfer';
+import { checkDelivery, waveName, waveTarget } from './export-path';
 
 /**
  * 单个入口管理工作线程生命周期。关库前排空已发请求，迁移期间禁止新的写入。
@@ -17,6 +25,8 @@ export class WorkspaceManager {
   private readonly cacheWrites = new Set<Promise<void>>();
   private closing?: Promise<void>;
   private cloning?: Promise<unknown>;
+  private suggestion?: AbortController;
+  private choosingExport = false;
 
   constructor(
     private readonly settings: () => SettingsService,
@@ -39,8 +49,103 @@ export class WorkspaceManager {
   private connect(): ReturnType<typeof createWorkspace> {
     const source = this.source();
     if (!source) throw new SettingsError('请先选择工作目录。');
-    return createWorkspace(source.directory, this.development, this.notify, true, source.identity);
+    return createWorkspace(
+      source.directory,
+      this.development,
+      this.notify,
+      true,
+      source.identity,
+      false,
+      this.direct,
+      this.record
+    );
   }
+
+  /**
+   * 只允许播放已登记的成片。路径只供本机流式协议使用，不经过窗口通信。
+   */
+  async playback(id: string): Promise<{ path: string; size: number }> {
+    if (this.busy) throw new Error('正在切换工作区');
+    const workspace = (this.current ??= this.connect());
+    const file = await workspace.request('playback', id);
+    if (this.busy || workspace !== this.current) throw new Error('工作区已变化');
+    return file as { path: string; size: number };
+  }
+
+  /**
+   * 保存窗口由主进程打开。选好位置后复核工作区和成片，取消选择不会创建导出任务。
+   */
+  async exportMaster(
+    masterId: string,
+    choose: (filename: string) => Promise<string | null>
+  ): Promise<TaskSnapshot | null> {
+    if (this.choosingExport || this.busy) throw new SettingsError('正在选择位置或切换工作区，请稍后再试。');
+    this.choosingExport = true;
+    try {
+      const source = this.source();
+      if (!source) throw new SettingsError('请先打开作品库。');
+      const workspace = (this.current ??= this.connect());
+      const title = await workspace.request('exportTitle', masterId).catch(() => {
+        throw new SettingsError('成品已变化或无法读取，请重新打开本集。');
+      });
+      const selected = await choose(waveName(String(title)));
+      if (!selected) return null;
+      const target = await waveTarget(selected, source);
+      if (this.busy || workspace !== this.current) throw new SettingsError('工作区已变化，请重新选择成品。');
+      return (await workspace.request('exportMaster', { masterId, target }).catch(() => {
+        throw new SettingsError('成品已变化或该位置正在导出，请核对后换个文件名重试。');
+      })) as TaskSnapshot;
+    } catch (error) {
+      if (error instanceof SettingsError) throw error;
+      throw new SettingsError('无法使用这个保存位置，请检查目录权限或更换位置。');
+    } finally {
+      this.choosingExport = false;
+    }
+  }
+
+  /**
+   * 仅在桌面端内部把交付记录还原为路径，窗口只能传导出编号。
+   */
+  async revealExport(id: string): Promise<string> {
+    if (this.busy) throw new SettingsError('正在切换工作区，请稍后重试。');
+    try {
+      const workspace = (this.current ??= this.connect());
+      const target = String(await workspace.request('revealExport', id));
+      await checkDelivery(target);
+      if (this.busy || workspace !== this.current) throw new Error();
+      return target;
+    } catch {
+      throw new SettingsError('找不到已导出的文件，请检查是否已移动或删除。');
+    }
+  }
+
+  // 每次派发都通过当前设置服务，回执和声音资料不会进入窗口。
+  private readonly record: RecordingProvider = async (input, signal) => {
+    const { createRecordingProvider } = await import('../production/provider');
+    if (signal.aborted || this.closing) throw new Error('RECORDING_INTERRUPTED');
+    return createRecordingProvider(this.settings())(input, signal);
+  };
+
+  // 重新从设置读取当前模型。密钥和代理仅随本块交给编导进程，绝不进入工作区队列。
+  private readonly direct: DirectorRunner = async (input, scope, signal) => {
+    const service = this.settings();
+    const { runDirector } = await import('@/agent');
+    const check = () => {
+      if (signal.aborted || this.closing) throw new Error('DIRECTOR_INTERRUPTED');
+      if (service.directorScope() !== scope) throw new Error('DIRECTOR_CHANGED');
+    };
+    try {
+      check();
+      const config = await service.chatConnection();
+      check();
+      const result = await runDirector(input, config, signal);
+      check();
+      return result;
+    } catch (error) {
+      if (error instanceof SettingsError) throw new Error('DIRECTOR_CONFIG', { cause: error });
+      throw error;
+    }
+  };
 
   /**
    * 关闭保护直接读取主进程的在途操作，窗口重建不会丢失状态。
@@ -70,7 +175,66 @@ export class WorkspaceManager {
     return this.current.request('clone', data);
   }
 
-  async request(kind: 'load' | 'save' | 'tasks', data: unknown): Promise<unknown> {
+  /**
+   * 只读提议不持有数据库写锁。选区、目录、连接或工作区变更后丢弃旧答复。
+   */
+  private async askForReview<Input, Result>(
+    kind: 'reviewInput' | 'contentInput' | 'manuscriptInput',
+    question: ReviewQuestion | ManuscriptQuestion,
+    run: (input: Input, config: ChatConnection, signal: AbortSignal) => Promise<Result>
+  ): Promise<Result> {
+    if (this.busy || this.suggestion) throw new SettingsError('请等待当前操作完成。');
+    const service = this.settings();
+    const scope = service.directorScope(question.director);
+    const workspace = (this.current ??= this.connect());
+    const controller = new AbortController();
+    this.suggestion = controller;
+    try {
+      const input = (await workspace.request(kind, question)) as Input;
+      const config = await service.chatConnection();
+      const validate = (): void => {
+        if (controller.signal.aborted || this.current !== workspace || this.busy || service.directorScope() !== scope)
+          throw new SettingsError('校对环境已变化，请重新选择。');
+      };
+      validate();
+      const result = await run(input, config, controller.signal);
+      const latest = await workspace.request(kind, question);
+      validate();
+      if (JSON.stringify(latest) !== JSON.stringify(input)) throw new SettingsError('复核内容已变化，请重新选择。');
+      return result;
+    } finally {
+      this.suggestion = undefined;
+    }
+  }
+
+  /**
+   * 先核验选区顺序，使模型的局部序号唯一对应至原文位置。
+   */
+  async reviewContent(question: ReviewQuestion): Promise<ContentSuggestion[]> {
+    if (question.starts.some((start, i, starts) => i > 0 && start <= starts[i - 1]))
+      throw new SettingsError('请按原文顺序选择台词。');
+    const { runContentReview } = await import('@/agent');
+    return this.askForReview<ReviewInput, ContentSuggestion[]>('contentInput', question, runContentReview);
+  }
+
+  /**
+   * 返回选区的说话人建议，不直接改派。
+   */
+  async suggestSpeaker(question: ReviewQuestion): Promise<string> {
+    const { runReview } = await import('@/agent');
+    return this.askForReview<ReviewInput, string>('reviewInput', question, runReview);
+  }
+
+  /**
+   * 批内编号换算为本书候选编号。复核只影响预览，生成剧集时再按本机原稿计算。
+   */
+  async reviewManuscript(question: ManuscriptQuestion): Promise<number[]> {
+    const { runCleanup } = await import('@/agent');
+    const removed = await this.askForReview<string[], number[]>('manuscriptInput', question, runCleanup);
+    return removed.map((index) => question.offset + index);
+  }
+
+  async request(kind: 'load' | 'save' | 'tasks' | 'bindings' | 'production', data: unknown): Promise<unknown> {
     // 迁移确认期间旧线程仍会发出完成通知。只读查询等切换或回滚结束，写入一律不排队重放。
     if (
       kind === 'tasks' &&
@@ -83,6 +247,45 @@ export class WorkspaceManager {
     }
     if (this.busy) throw new SettingsError('正在切换工作目录，请稍后重试。');
     this.current ??= this.connect();
+    if (kind === 'bindings') return this.current.request(kind, data, undefined, this.settings().voiceScope() ?? '');
+    if (kind === 'tasks') {
+      const command = data as { action: string; input?: TaskStart };
+      if (command.action === 'start' && command.input?.recording) {
+        const service = this.settings();
+        const scope = service.voiceScope();
+        if (!scope) throw new SettingsError('请先配置语音服务。');
+        return this.current.request(
+          kind,
+          data,
+          undefined,
+          scope,
+          service.speakers().voices.map(({ id }) => id)
+        );
+      }
+      if (command.action === 'start' && command.input?.director) {
+        const scope = this.settings().directorScope(command.input.director);
+        return this.current.request(kind, data, undefined, scope);
+      }
+    }
+    // 两次核对都使用当前账号和本机音色目录，不能信任窗口缓存的可用状态。
+    if (
+      kind === 'production' ||
+      (kind === 'save' && isWorkspaceCommand(data) && data.kind === 'review' && data.edit.action === 'confirm')
+    ) {
+      const service = this.settings();
+      const scope = service.voiceScope() ?? '';
+      const workspace = this.current;
+      const result = await workspace.request(
+        kind,
+        data,
+        undefined,
+        scope,
+        service.speakers().voices.map((voice) => voice.id)
+      );
+      if (kind === 'production' && (this.busy || workspace !== this.current || scope !== (service.voiceScope() ?? '')))
+        throw new SettingsError('工作区或语音服务已变化，请重新核对。');
+      return result;
+    }
     // 选角时只接受页面给出的 ID，资料从已同步的本机目录重新解析。
     if (kind === 'save' && isWorkspaceCommand(data)) {
       const id =
@@ -155,7 +358,16 @@ export class WorkspaceManager {
       try {
         copy = await transfer(source, root, progress);
         progress({ stage: 'open', bytes: copy.total, total: copy.total });
-        candidate = createWorkspace(directory, this.development, notify, !!source, copy.identity, true);
+        candidate = createWorkspace(
+          directory,
+          this.development,
+          notify,
+          !!source,
+          copy.identity,
+          true,
+          this.direct,
+          this.record
+        );
         await candidate.request('load', undefined);
         saved = service.activateRoot(root, directory, copy.identity);
       } catch (error) {
@@ -180,6 +392,7 @@ export class WorkspaceManager {
    * 结果未知时保留原尝试，关库过程不重新派发。多次退出共用同一个关闭操作。
    */
   close(): Promise<void> {
+    this.suggestion?.abort();
     this.closing ??= Promise.allSettled([this.moving, this.cloning, ...this.cacheWrites]).then(async () => {
       await this.current?.close();
     });

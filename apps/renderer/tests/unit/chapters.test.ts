@@ -1,5 +1,10 @@
 import { expect, it } from '@rstest/core';
-import { confirmChapters, detectHeadings, readChapters } from '@/utils';
+import { createPinia } from 'pinia';
+import { createSSRApp } from 'vue';
+import { createAppRouter } from '@/router';
+import { useStudioStore } from '@/stores';
+import { confirmChapters, detectHeadings, dramaCommand, readChapters } from '@/utils';
+import { useChapterReview } from '@/views/chapter-review/composables/use-chapter-review';
 import type { BookManuscript, Drama } from '@/types';
 import { renderPage } from './render-page';
 
@@ -87,6 +92,56 @@ it('确认页按作品标识展示，确认后只能回看，丢失作品时可�
   expect(locked).toContain('风吹过。');
   expect(locked).not.toMatch(/补标章节|确认生成|取消标记/);
   expect(await renderPage(path)).toContain('找不到这份原稿');
+});
+
+it('清洗预览可查看本章略过的原文行，确认后仍能回看未经清洗的原稿', async () => {
+  const path = '/drama/sample/chapters';
+  const item = drama(manuscript('第一章 归途\n【奇书网】\n　天亮了。\nwww.example.com'));
+  const preview = await renderPage(path, [item]);
+  expect(preview).toContain('清洗预览 · 全书已略过 1 行');
+  expect(preview).toContain('查看本章略过的 1 行');
+  expect(preview).toContain('复核疑似杂讯 · 1 条');
+  expect(preview).toMatch(/class="chapter-reader__text"[^>]*>\u3000天亮了。\nwww\.example\.com<\/div>/u);
+  const locked = await renderPage(path, [confirmChapters(item, [0])!]);
+  expect(locked).toMatch(/class="chapter-reader__text"[^>]*>【奇书网】\n\u3000天亮了。\nwww\.example\.com<\/div>/u);
+  expect(locked).not.toMatch(/清洗预览|复核疑似杂讯|查看本章略过/);
+});
+
+it('勾选全书候选后只展示当前章略过的行，生成内容与预览一致且只提交候选编号', async () => {
+  const text =
+    '第一章\r\n【奇书网】\r\n　灯亮了。\r\nwww.example.com\r\n  夜读书屋 敬请关注\r\n第二章\r\n夜读书屋 敬请关注\r\n雨停了。';
+  const book = manuscript(text);
+  const item = drama(book);
+  const pinia = createPinia();
+  const router = createAppRouter();
+  const app = createSSRApp({}).use(pinia).use(router);
+  const studio = useStudioStore(pinia);
+  studio.dramas = [item];
+  await router.push('/drama/sample/chapters');
+  const review = app.runWithContext(useChapterReview);
+  expect(review.plan.value?.candidates).toEqual(['www.example.com', '夜读书屋 敬请关注']);
+  expect(review.skipped.value).toEqual(['【奇书网】']);
+  review.approved.value = [1];
+  expect(review.skipped.value).toEqual(['【奇书网】', '  夜读书屋 敬请关注']);
+  expect(review.preview.value?.script).toBe('　灯亮了。\r\nwww.example.com');
+  review.handleSelect(book.headings[1]);
+  expect(review.skipped.value).toEqual(['夜读书屋 敬请关注']);
+  expect(review.preview.value?.script).toBe('雨停了。');
+  const scripts = review.chapters.value.map((chapter) => chapter.script);
+  review.fullText.value = true;
+  expect(review.preview.value).toBeUndefined();
+  expect(review.skipped.value).toEqual([]);
+  expect(review.book.value?.text).toBe(text);
+  await review.handleConfirm();
+  const confirmed = studio.dramas[0];
+  expect(confirmed.episodes.map((episode) => episode.script)).toEqual(scripts);
+  expect(confirmed.manuscript?.text).toBe(text);
+  expect(await dramaCommand(confirmed, item)).toEqual({
+    kind: 'confirm',
+    id: item.id,
+    headings: book.headings,
+    approved: [1],
+  });
 });
 
 it('章节内的节号留在原文中，只有节号的原稿仍可识别', () => {

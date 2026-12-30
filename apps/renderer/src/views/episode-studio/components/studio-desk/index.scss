@@ -1,4 +1,23 @@
 .studio-desk {
+  &__suggestions {
+    article {
+      background: var(--bg-surface);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    p {
+      color: var(--text-muted);
+      margin: 6px 0;
+    }
+    label {
+      cursor: pointer;
+      color: var(--color-primary);
+    }
+    input {
+      accent-color: var(--color-primary);
+    }
+  }
   display: flex;
   flex: 1;
   min-height: 0;
@@ -28,16 +47,15 @@
   &__original {
     width: min(720px, 85vw);
   }
+  &__author-note {
+    color: var(--text-muted);
+  }
   &__text {
     white-space: pre-wrap;
     line-height: 2;
     overflow-wrap: anywhere;
     user-select: text;
     padding-bottom: 18px;
-  }
-  &__export {
-    line-height: 1.8;
-    overflow-wrap: anywhere;
   }
 }
 .studio-editor {
@@ -50,6 +68,11 @@
   border-radius: var(--radius-lg);
   background: var(--bg-workspace);
   overflow: hidden;
+  &--reading {
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
   &__head,
   &__tools,
   &__source,
@@ -142,15 +165,8 @@
     }
   }
   &__player {
-    min-height: 52px;
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-    progress {
-      flex: 1;
-      min-width: 0;
-      accent-color: var(--color-primary);
-      height: 6px;
-    }
+    min-height: 64px;
+    background: var(--bg-card);
   }
   @media (max-width: 1150px) {
     --desk-pad: 18px;

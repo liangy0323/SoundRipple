@@ -3,6 +3,7 @@ import { unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CloneRecord, CloneStorageCommand, StoredClone } from '@/types';
 import { readAsset, stageAsset } from './assets';
+import { usableVersions } from './casting';
 import { transaction } from './connection';
 
 const references = (db: DatabaseSync, id: string): string[] =>
@@ -57,7 +58,7 @@ const bind = (db: DatabaseSync, record: CloneRecord): void => {
  source_id,sample_id,owned,state,consent_at,consent_scope,accepted_at,created_at)
  SELECT id,id,'clone',1,'ark',?,'doubao-seed-audio-1-5-261128',?,id,source_id,sample_id,1,'ready',?,
  'voiceover-long-term-v1',?,? FROM voice_clones WHERE id=? AND sample_id IS NOT NULL
- ON CONFLICT(id) DO UPDATE SET scope_key=excluded.scope_key,state='ready' WHERE revoked_at IS NULL`
+ ON CONFLICT(id) DO UPDATE SET scope_key=excluded.scope_key WHERE revoked_at IS NULL`
     )
     .run(scope, fileId, consentAt, now, now, id);
   if (!result.changes) throw new Error('未验收的音色不能使用');
@@ -67,11 +68,16 @@ const bind = (db: DatabaseSync, record: CloneRecord): void => {
 export const cloneStorage = (db: DatabaseSync, root: string, command: CloneStorageCommand): unknown => {
   if (command.op === 'list') {
     return db
-      .prepare('SELECT id,journal FROM voice_clones ORDER BY rowid DESC')
-      .all()
+      .prepare(
+        `SELECT c.id,c.journal,EXISTS (
+          SELECT 1 FROM (${usableVersions}) v WHERE v.origin='clone' AND v.voice_id=c.id
+        ) AS usable FROM voice_clones c ORDER BY c.rowid DESC`
+      )
+      .all({ now: Date.now() })
       .map(
         (row): StoredClone => ({
           record: JSON.parse(String(row.journal)),
+          usable: Boolean(row.usable),
           references: references(db, String(row.id)),
         })
       );

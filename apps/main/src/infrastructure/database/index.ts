@@ -1,6 +1,13 @@
 export { openDatabase, transaction } from './connection';
 export { cloneStorage } from './clones';
+export { invalidBindings } from './casting';
 export { isSampleCatalog, isWorkspaceCommand } from './validation';
 export { saveWorkspace, seedSamples } from './workspace';
 export { readWorkspace } from './snapshot';
+export { readProductionInput } from './production';
+export * from './recordings';
+export { completeExport, deliveredPath, enqueueExport, exportTitle } from './exports';
+export { readReviewInput } from './suggestion';
+export { readManuscriptInput } from './manuscript';
+export { directorBlock, appendScriptBlock } from './scripts';
 export { castVersions, control, enqueue, readResult, recover, settle, snapshot } from './tasks';

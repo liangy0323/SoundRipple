@@ -9,6 +9,11 @@ import { isDev } from './env';
  */
 const mainDistDirectory = path.resolve(__dirname, '../..');
 
+/**
+ * 编导入口随主进程一起编译，开发目录和安装包内使用同一个相对位置。
+ */
+export const getAgentWorkerPath = (): string => path.join(mainDistDirectory, 'agent', 'worker.js');
+
 /** 原生输入探针从解包目录执行，不经过命令行解析器。 */
 export const getInputProbePath = (): string =>
   path.join(

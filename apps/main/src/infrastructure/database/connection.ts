@@ -2,6 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { versionFour } from './version-four';
+import { versionFive } from './version-five';
+import { versionSix } from './version-six';
 import { versionThree } from './version-three';
 import { versionTwo } from './version-two';
 import { schema } from './schema';
@@ -39,9 +42,9 @@ const backup = (db: DatabaseSync, directory: string, version: number): void => {
  * 检查预期表与索引，防止在完整设计草案库上执行迁移。
  */
 const verify = (db: DatabaseSync, version: number): void => {
-  const definition = schema + (version >= 2 ? versionTwo : '') + (version >= 3 ? versionThree : '');
+  const definition = migrations.slice(0, version).join('\n');
   const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'").all();
-  if (tables.length !== [0, 10, 13, 14][version]) throw new Error('工作区版本不匹配');
+  if (tables.length !== [0, 10, 13, 14, 16, 20, 22][version]) throw new Error('工作区版本不匹配');
   const objects = new Set(
     db
       .prepare('SELECT name FROM sqlite_schema')
@@ -54,6 +57,8 @@ const verify = (db: DatabaseSync, version: number): void => {
   if (db.prepare('PRAGMA foreign_key_check').get() || db.prepare('PRAGMA quick_check').get()?.quick_check !== 'ok')
     throw new Error('工作区完整性检查失败');
 };
+
+const migrations = [schema, versionTwo, versionThree, versionFour, versionFive, versionSix];
 
 /**
  * 先识别现有库，禁止重置未知库或用旧版程序接管新版库。
@@ -70,16 +75,15 @@ export const openDatabase = (directory: string, existing = false): DatabaseSync 
     const empty = !identity && !version && !db.prepare('SELECT 1 FROM sqlite_schema LIMIT 1').get();
     if (existing && empty) throw new Error('作品库为空');
     if (!empty) {
-      if (identity !== 0x5352504c || ![1, 2, 3].includes(Number(version))) throw new Error('无法识别工作区版本');
+      if (identity !== 0x5352504c || !version || Number(version) > migrations.length || Number(version) < 1)
+        throw new Error('无法识别工作区版本');
       verify(db, Number(version));
-      if (version !== 3) backup(db, directory, Number(version));
+      if (version !== migrations.length) backup(db, directory, Number(version));
     }
-    if (empty || version !== 3)
+    if (empty || version !== migrations.length)
       transaction(db, () => {
-        if (empty) db.exec(schema);
-        if (empty || version === 1) db.exec(versionTwo);
-        db.exec(versionThree);
-        verify(db, 3);
+        for (const migration of migrations.slice(Number(version))) db.exec(migration);
+        verify(db, migrations.length);
       });
     if (db.prepare('PRAGMA journal_mode=WAL').get()?.journal_mode !== 'wal') throw new Error('工作区不支持 WAL');
     db.exec('PRAGMA synchronous=FULL');

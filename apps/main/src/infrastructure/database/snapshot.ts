@@ -6,7 +6,8 @@ import type {
   WorkspaceSnapshot,
   WorkspaceVoice,
 } from '@soundripple/shared';
-import { castVersions } from './tasks';
+import { readPreparation } from './review';
+import { findMaster } from './recordings';
 import { inspectAsset } from './assets';
 
 /**
@@ -42,6 +43,18 @@ export const readWorkspace = (db: DatabaseSync, root: string, retry?: string): W
     )
     .all(retry ?? null, retry ?? null);
   const dramas: WorkspaceDrama[] = [];
+  const preparation = (id: string, episodeId: string, json: string) => {
+    const result = readPreparation(db, id, episodeId, json);
+    if (result.stage === 'produce') {
+      const masterId = JSON.parse(json).masterId;
+      const master = masterId && findMaster(db, root, masterId, episodeId);
+      if (master) {
+        result.stage = 'done';
+        result.master = { id: master.id, durationMs: master.durationMs };
+      }
+    }
+    return result;
+  };
   const unavailable: UnavailableDrama[] = [];
   for (const row of works) {
     const id = String(row.id);
@@ -73,7 +86,7 @@ export const readWorkspace = (db: DatabaseSync, root: string, retry?: string): W
         title: String(row.title),
         script: String(row.script),
         sourceRev: Number(row.sourceRev),
-        preparation: row.prepared ? preparation(db, id, String(row.prepared)) : undefined,
+        preparation: row.prepared ? preparation(id, String(row.id), String(row.prepared)) : undefined,
       })),
       manuscript:
         source && file
@@ -88,14 +101,4 @@ export const readWorkspace = (db: DatabaseSync, root: string, retry?: string): W
     });
   }
   return { dramas, voices, activity, ...(unavailable.length ? { unavailable } : {}) };
-};
-
-/**
- * 制作演示状态与面板记录分开，旧版本配音不再匹配时退回校对。
- */
-const preparation = (db: DatabaseSync, id: string, json: string): WorkspaceDrama['episodes'][number]['preparation'] => {
-  const { lines, voices, demoDone } = JSON.parse(json);
-  if (!voices) return { lines, stage: 'cast' };
-  if (voices !== castVersions(db, id, lines)) return { lines, stage: 'review' };
-  return { lines, stage: demoDone ? 'done' : 'produce' };
 };

@@ -2,9 +2,20 @@
   <base-scrollbar v-if="rows.length" aria-label="剧集列表">
     <ul class="episode-list" :class="{ 'episode-list--tasks': jobs.tasks.length }">
       <li
-        v-for="{ episode, number, title, excerpt, stage, task, recent } in rows"
+        v-for="{ episode, number, title, excerpt, stage, task, recent, master, delivery } in rows"
         :key="episode.id"
-        v-memo="[episode, number, stage, task?.status, task?.progress, recent]"
+        v-memo="[
+          episode,
+          number,
+          stage,
+          task?.status,
+          task?.progress,
+          task?.lineCount,
+          task?.recording,
+          recent,
+          master,
+          delivery?.status,
+        ]"
       >
         <button class="episode-list__row" type="button" :data-recent="recent" @click="emits('open', episode.id)">
           <span class="episode-list__number"
@@ -22,15 +33,27 @@
             >需处理</span
           >
           <span v-else-if="task?.status === 'stopping'" class="episode-list__state">停止中</span>
+          <span v-else-if="task?.directed && task.status === 'running' && !task.lineCount" class="episode-list__state"
+            >分析中</span
+          >
           <span v-else-if="task" class="episode-list__progress" :data-paused="task.status === 'paused'">
-            {{ task.status === 'paused' ? '已暂停' : '制作中' }} · {{ task.progress }}%
-            <progress :value="task.progress" max="100" :aria-label="episode.episodeTitle"></progress>
+            {{ task.status === 'paused' ? '已暂停' : task.recording?.phase === 'merging' ? '合成中' : '制作中' }} ·
+            {{ task.recording ? task.recording.completed + '/' + task.recording.total + ' 段' : task.progress + '%' }}
+            <progress
+              :value="task.recording?.completed ?? task.progress"
+              :max="task.recording?.total ?? 100"
+              :aria-label="episode.episodeTitle"
+            ></progress>
           </span>
           <span v-else class="episode-list__state" :data-stage="stage">
             {{ stage === 'source' ? '未开始' : stage === 'done' ? '已完成' : '制作中' }}
           </span>
           <span class="episode-list__action"
-            >{{ episodeAction(stage, task) }}<base-icon icon="ArrowRight" :size="15"
+            >{{
+              !task && delivery && delivery.status !== 'failed'
+                ? '导出中 · 查看进度'
+                : episodeAction(stage, task, !!master)
+            }}<base-icon icon="ArrowRight" :size="15"
           /></span>
         </button>
       </li>
@@ -87,15 +110,20 @@ const jobs = useStudioTasksStore();
 
 // 先确定原始集号与制作状态，再进行筛选和排序。长原稿只截取开头作为预览。
 const episodes = computed(() =>
-  props.drama.episodes.map((episode, index) => ({
-    episode,
-    number: index + 1,
-    title: episode.episodeTitle.replace(/^第[零〇一二三四五六七八九十百千万两\d]+集(?:\s*·\s*|$)/u, '') || '未命名',
-    excerpt: episode.script?.slice(0, 96).split(/\r?\n/, 1)[0].trim(),
-    stage: studio.stageFor(props.drama.id, episode.id),
-    task: jobs.activeFor(props.drama.id, episode.id),
-    recent: episode.id === props.drama.latestId,
-  }))
+  props.drama.episodes.map((episode, index) => {
+    const master = studio.masterFor(props.drama.id, episode.id);
+    return {
+      episode,
+      number: index + 1,
+      title: episode.episodeTitle.replace(/^第[零〇一二三四五六七八九十百千万两\d]+集(?:\s*·\s*|$)/u, '') || '未命名',
+      excerpt: episode.script?.slice(0, 96).split(/\r?\n/, 1)[0].trim(),
+      stage: studio.stageFor(props.drama.id, episode.id),
+      master,
+      delivery: master && jobs.exportFor(master.id),
+      task: jobs.activeFor(props.drama.id, episode.id),
+      recent: episode.id === props.drama.latestId,
+    };
+  })
 );
 
 const rows = computed(() => {

@@ -1,4 +1,5 @@
 import { useStudioStore } from '@/stores';
+import { planManuscript } from '@soundripple/shared';
 import { confirmChapters, readChapters } from '@/utils';
 import type { ChapterReviewState } from '@/types';
 
@@ -18,10 +19,19 @@ export const useChapterReview = (): ChapterReviewState => {
   const picking = ref(false);
   const removing = ref(false);
   const confirming = ref(false);
+  const approved = ref<number[]>([]);
+  const plan = computed(() => {
+    const source = book.value;
+    if (source && !source.confirmed) return planManuscript(source.text, source.headings, approved.value);
+    return undefined;
+  });
+
+  // 改目录后可能重新编号，不能把旧的选择应用到其他章节。
+  watch(book, () => (approved.value = []), { flush: 'sync' });
 
   const chapters = computed(() =>
     book.value
-      ? readChapters(book.value).map((chapter) => ({
+      ? readChapters(book.value, plan.value).map((chapter) => ({
           ...chapter,
           count: chapter.script.replace(/\s/g, '').length,
         }))
@@ -39,6 +49,24 @@ export const useChapterReview = (): ChapterReviewState => {
   );
   const current = computed(() => chapters.value[position.value]);
   const preview = computed(() => (fullText.value ? undefined : current.value));
+  // 清洗只会整行略过，保留的行始终按原顺序排列。只比较正在阅读的这一章。
+  const skipped = computed(() => {
+    const chapter = preview.value;
+    const source = book.value;
+    if (!chapter || !source || !plan.value?.removed) return [];
+    const original = source.text.slice(chapter.start, source.headings[position.value + 1]);
+    const kept = chapter.script.split(/\r\n?|\n/u).filter((line) => line.trim());
+    let index = 0;
+    return original
+      .split(/\r\n?|\n/u)
+      .slice(1)
+      .filter((line) => {
+        if (!line.trim()) return false;
+        if (line !== kept[index]) return true;
+        index++;
+        return false;
+      });
+  });
   const firstEmpty = computed(() => chapters.value.find(({ count }) => !count));
   const prefix = computed(() => book.value?.text.slice(0, book.value.headings[0]).trim());
   const text = computed(() => book.value?.text);
@@ -81,7 +109,7 @@ export const useChapterReview = (): ChapterReviewState => {
    * 只有最终确认才写入剧集。
    */
   const handleConfirm = async (): Promise<void> => {
-    const result = drama.value && confirmChapters(drama.value);
+    const result = drama.value && confirmChapters(drama.value, approved.value);
     if (!result) return;
     if (!(await studio.updateDrama(result))) return;
     confirming.value = false;
@@ -100,6 +128,9 @@ export const useChapterReview = (): ChapterReviewState => {
   return {
     drama,
     book,
+    plan,
+    skipped,
+    approved,
     keyword,
     fullText,
     picking,

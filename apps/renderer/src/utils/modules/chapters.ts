@@ -1,4 +1,5 @@
 import type { BookChapter, BookManuscript, Drama } from '@/types';
+import { planManuscript, type ManuscriptPlan } from '@soundripple/shared';
 
 const chapterPattern =
   /^(?:第[ \t\u3000]*[零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾\d０-９]+[ \t\u3000]*[章回話话]|(?:序章|序言|楔子|引子|前言|尾声|终章|后记|番外)(?=$|[\s：:·（(一二三四五六七八九十\d])|chapter\s+(?:\d+|[ivxlcdm]+)\b)/iu;
@@ -66,24 +67,24 @@ export const detectHeadings = (text: string, outline: ReadonlyMap<number, number
 /**
  * 提取章节标题与正文。仅去掉与章名相邻的空行，保留段落和缩进。
  */
-export const readChapters = ({ text, headings }: BookManuscript): BookChapter[] =>
+export const readChapters = ({ text, headings }: BookManuscript, plan?: ManuscriptPlan): BookChapter[] =>
   headings.map((start, index) => {
     const section = text.slice(start, headings[index + 1]);
     const end = section.search(/[\r\n]/);
     return {
       start,
       title: chapterTitle(end < 0 ? section : section.slice(0, end)),
-      script: end < 0 ? '' : section.slice(end).replace(/^[\r\n]+|[\r\n]+$/g, ''),
+      script: plan?.chapters[index].script ?? (end < 0 ? '' : section.slice(end).replace(/^[\r\n]+|[\r\n]+$/g, '')),
     };
   });
 
 /**
  * 以同一份原稿快照完成一次确认。保留中途追加的单集、最近编辑位置和原文件。
  */
-export const confirmChapters = (drama: Drama): Drama | undefined => {
+export const confirmChapters = (drama: Drama, approved: number[] = []): Drama | undefined => {
   const book = drama.manuscript;
   if (!book || book.confirmed || !book.headings.length) return;
-  const chapters = readChapters(book);
+  const chapters = readChapters(book, planManuscript(book.text, book.headings, approved));
   if (chapters.some((chapter) => !chapter.title || !chapter.script.trim())) return;
   const episodes = chapters.map(({ title, script }, index) => ({
     id: crypto.randomUUID(),
@@ -94,6 +95,6 @@ export const confirmChapters = (drama: Drama): Drama | undefined => {
     ...drama,
     edited: '刚刚编辑',
     episodes: [...drama.episodes, ...episodes],
-    manuscript: { ...book, confirmed: true },
+    manuscript: { ...book, confirmed: true, ...(approved.length ? { approved: [...approved] } : {}) },
   };
 };

@@ -15,6 +15,16 @@
     width: min(500px, 100%);
     min-width: 0;
   }
+  &__body--review {
+    width: min(600px, 100%);
+    .studio-progress__orb {
+      width: clamp(92px, 18vh, 160px);
+    }
+    .studio-progress__hint {
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+  }
   &__orb {
     position: relative;
     z-index: 1;
@@ -99,10 +109,35 @@
   }
   &__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 10px;
     margin-top: 26px;
+  }
+  &__elapsed {
+    flex: none;
+  }
+  &__diagnostic {
+    display: grid;
+    gap: 4px;
+    margin-top: 6px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  &__segment {
+    display: grid;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    margin-top: 6px;
+    span {
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      overflow: hidden;
+    }
   }
   &__hint {
     font-size: var(--font-size-sm);

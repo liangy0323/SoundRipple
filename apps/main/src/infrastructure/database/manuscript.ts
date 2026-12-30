@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import type { WorkspaceBook, WorkspaceCommand } from '@soundripple/shared';
+import { MANUSCRIPT_BATCH, planManuscript } from '@soundripple/shared';
+import type { ManuscriptQuestion, WorkspaceBook, WorkspaceCommand } from '@soundripple/shared';
 
 /**
  * 只接受按原文顺序排列的非空标题行，偏移使用 JavaScript UTF-16 码元。
@@ -109,12 +110,40 @@ export const saveOutline = (
         .map((row) => String(row.id)),
     };
   }
+  const { chapters } = planManuscript(text, expected, command.approved);
   const append = appendEpisodes(db, id, now);
-  const episodeIds = rows.map((row, i) => {
-    const section = text.slice(expected[i], expected[i + 1]);
-    const body = section.replace(/^[^\r\n]*/, '').replace(/^[\r\n]+|[\r\n]+$/g, '');
-    return append(String(row.title), body, expected[i], null);
-  });
+  const episodeIds = chapters.map(({ start, script }, i) => append(String(rows[i].title), script, start, null));
   db.prepare('UPDATE manuscripts SET confirmed_at=? WHERE drama_id=?').run(now, id);
   return { repeated: false, episodeIds };
+};
+
+/**
+ * 只从尚未确认的本剧原稿提取一批候选。窗口不提供正文，目录、作品或数量变化后须重新预览。
+ */
+export const readManuscriptInput = (db: DatabaseSync, question: ManuscriptQuestion): string[] => {
+  const { id, headings, offset, total } = question;
+  const book = db
+    .prepare(
+      `SELECT m.original_text FROM manuscripts m JOIN dramas d ON d.id=m.drama_id
+    WHERE m.drama_id=? AND m.confirmed_at IS NULL AND d.archived_at IS NULL`
+    )
+    .get(id);
+  const rows = db.prepare('SELECT start_offset FROM chapters WHERE drama_id=? ORDER BY start_offset').all(id);
+  if (
+    !book ||
+    !rows.length ||
+    rows.length !== headings.length ||
+    rows.some((row, i) => row.start_offset !== headings[i])
+  )
+    throw new Error('目录已变化');
+  const { candidates } = planManuscript(String(book.original_text), headings);
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset >= total ||
+    offset % MANUSCRIPT_BATCH ||
+    total !== candidates.length
+  )
+    throw new Error('清洗范围已变化');
+  return candidates.slice(offset, offset + MANUSCRIPT_BATCH);
 };

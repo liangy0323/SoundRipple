@@ -69,6 +69,27 @@ test('设置 · 首个模型自动启用、切换、换型清档与移除回退'
   assert.equal(db.prepare('SELECT count(*) n FROM settings_secrets').get().n, 0);
 });
 
+test('编导 · 用户确认的发送目标必须仍是当前模型，切换密钥或推理档位后已排队的授权失效', async (t) => {
+  const { service } = setup(t);
+  assert.throws(() => service.directorScope());
+  const { activeModelId: id } = await service.apply(add);
+  const { baseUrl, model } = add.fields;
+  const selected = { modelId: id, baseUrl, model };
+  const scope = service.directorScope(selected);
+  assert.match(scope, /^[a-f0-9]{64}$/);
+  assert.throws(() => service.directorScope({ ...selected, baseUrl: 'https://other.invalid' }));
+  assert.throws(() => service.directorScope({ ...selected, model: 'other' }));
+  await service.apply(ark);
+  assert.equal(service.directorScope(), scope);
+  await service.apply({ type: 'setEffort', id, model, effort: 'high' });
+  const high = service.directorScope();
+  assert.notEqual(high, scope);
+  await service.apply({ type: 'updateModel', id, fields: { apiKey: 'another-key' } });
+  assert.notEqual(service.directorScope(), high);
+  await service.apply({ type: 'activateModel', id: 'kimi' });
+  assert.throws(() => service.directorScope(selected));
+});
+
 test('设置 · 地址变更不能带走旧密钥，错误不泄密，替换失败回滚并允许清除', async (t) => {
   const { db, service, codec } = setup(t);
   const { activeModelId: id } = await service.apply(add);

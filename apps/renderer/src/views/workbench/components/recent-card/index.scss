@@ -11,8 +11,7 @@
     background: var(--bg-card-hover);
   }
   &__main,
-  &__resume,
-  &__play {
+  &__resume {
     background: transparent;
     border: 0;
     padding: 0;
@@ -49,66 +48,17 @@
       color: var(--text-muted);
     }
   }
-  &__footer,
-  &__audio {
+  &__footer {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
     min-height: 30px;
-  }
-  &__footer {
     gap: clamp(12px, 9cqw, 42px);
   }
-  &__audio {
-    flex: 1;
-    min-width: 0;
-  }
-  &__time,
   &__empty {
     font-size: var(--font-size-sm);
     font-variant-numeric: tabular-nums;
     color: var(--text-secondary);
-  }
-  &__play {
-    justify-content: center;
-    padding-left: 1px;
-    flex: none;
-    width: 30px;
-    height: 30px;
-    border: 1px solid var(--border-control);
-    background: var(--bg-hover);
-    border-radius: 50%;
-    &:hover {
-      color: var(--color-primary);
-      border-color: var(--color-primary);
-    }
-  }
-  &__wave {
-    position: relative;
-    flex: 1;
-    height: 30px;
-    min-width: 0;
-    color: var(--workbench-wave);
-    svg,
-    input {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    input {
-      cursor: pointer;
-      opacity: 0;
-      margin: 0;
-    }
-    &:has(:focus-visible) {
-      outline: var(--outline-focus);
-    }
-  }
-  &__progress {
-    fill: var(--color-primary);
-    clip-path: inset(0 calc(100% - var(--played)) 0 0);
   }
   &__resume {
     gap: 6px;
@@ -125,9 +75,6 @@
     }
     &__cover {
       width: 54px;
-    }
-    &__audio {
-      gap: 5px;
     }
     &__footer {
       gap: 10px;

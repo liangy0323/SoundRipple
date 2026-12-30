@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { openDatabase, readWorkspace, saveWorkspace, seedSamples } from '../../dist/infrastructure/database/index.js';
+import { openDatabase, readWorkspace, saveWorkspace } from '../../dist/infrastructure/database/index.js';
 import { schema } from '../../dist/infrastructure/database/schema.js';
 import { StudioQueue } from '../../dist/modules/studio-tasks/scheduler.js';
 
@@ -23,7 +23,7 @@ const setup = (t) => {
     db.close();
     rmSync(root, { recursive: true, force: true });
   });
-  const save = (input) => saveWorkspace(db, root, input, true);
+  const save = (input, speaker) => saveWorkspace(db, root, input, true, speaker);
   const { id } = save(work);
   const create = () => ({
     dramaId: id,
@@ -60,7 +60,7 @@ test('旧库升级先备份文件，缺失原件时不改版本，补回原件�
   mkdirSync(join(root, 'assets'));
   writeFileSync(join(root, 'assets', key), bytes);
   db = openDatabase(root);
-  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6);
   assert.equal(readWorkspace(db, root).dramas[0].dramaTitle, '旧作品');
   db.close();
   const backups = join(root, 'backups');
@@ -152,17 +152,30 @@ test('中断恢复不丢进度，暂停不自启，未知请求不得自动重�
   assert.equal(db.prepare("SELECT count(*) AS n FROM attempts WHERE state='sending'").get().n, 0);
 });
 
+const narrator = (save, id, name) => {
+  const voiceId = 'ark:' + name;
+  save({ kind: 'narrator', id, voiceId }, { id: voiceId, name, age: '青年', gender: '女', style: '' });
+};
+
+const confirm = (save, task, lines) => {
+  const input = { kind: 'review', id: task.dramaId, episodeId: task.episodeId, sourceRev: 1, scriptRev: 0 };
+  save({ ...input, reviewRev: 0, edit: { action: 'open' } });
+  save({
+    ...input,
+    reviewRev: 1,
+    edit: { action: 'assign', speaker: '@narrator', starts: lines.map((line) => line.start) },
+  });
+  save({ ...input, reviewRev: 2, edit: { action: 'confirm' } });
+};
+
 test('模拟制作与其他集分析并行，换声阻止旧任务提交，归档后不再写回', (t) => {
   const { db, save, id, create, start, queue, list, tick } = setup(t);
-  seedSamples(
-    db,
-    ['v', 'v2'].map((key) => ({ id: key, name: key, age: '青年', gender: '女', source: 'system', style: '' }))
-  );
-  save({ kind: 'narrator', id, voiceId: 'v' });
+  narrator(save, id, 'v');
   const a = create();
   start(a);
   tick(30);
   const lines = queue.request('result', a).map(({ start, end }) => ({ start, end, speaker: '@narrator' }));
+  confirm(save, a, lines);
   start({ ...a, mode: 'record', operationId: randomUUID(), lines });
   start(create());
   tick(2);
@@ -170,7 +183,7 @@ test('模拟制作与其他集分析并行，换声阻止旧任务提交，归�
     list().map((row) => row.status),
     ['running', 'running']
   );
-  save({ kind: 'narrator', id, voiceId: 'v2' });
+  narrator(save, id, 'v2');
   tick();
   assert.equal(list().find((row) => row.mode === 'record').reason, 'VOICE_CHANGED');
   save({ kind: 'archive', id });
@@ -180,23 +193,20 @@ test('模拟制作与其他集分析并行，换声阻止旧任务提交，归�
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
 });
 
-test('模拟制作完成后清理面板仍保留本地结果，换声后回到校对', (t) => {
+test('历史演示结束只恢复已确认剧本，不冒充成片，换声后回到校对', (t) => {
   const { db, root, save, id, create, start, tick, queue } = setup(t);
-  seedSamples(
-    db,
-    ['a', 'b'].map((key) => ({ id: key, name: key, age: '青年', gender: '女', source: 'system', style: '' }))
-  );
-  save({ kind: 'narrator', id, voiceId: 'a' });
+  narrator(save, id, 'a');
   const a = create();
   start(a);
   tick(30);
   const lines = queue.request('result', a).map(({ start, end }) => ({ start, end, speaker: '@narrator' }));
+  confirm(save, a, lines);
   start({ ...a, mode: 'record', operationId: randomUUID(), lines });
   tick(30);
   queue.request('clear');
   const stage = () => readWorkspace(db, root).dramas[0].episodes[0].preparation.stage;
-  assert.equal(stage(), 'done');
-  save({ kind: 'narrator', id, voiceId: 'b' });
+  assert.equal(stage(), 'produce');
+  narrator(save, id, 'b');
   assert.equal(stage(), 'review');
 });
 

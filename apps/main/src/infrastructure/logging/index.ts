@@ -9,7 +9,7 @@ const ROOT = resolve(__dirname, '../../../../..');
 const DIRECTORY = join(ROOT, '.log');
 const MAX_PENDING = 2048;
 const LABELS = new Set(['channel', 'mode', 'state', 'errorCode', 'origin', 'reasonCode', 'taskId', 'requestId']);
-const COUNTERS = new Set(['statusCode', 'exitCode', 'count', 'bytes', 'fileCount']);
+const COUNTERS = new Set(['statusCode', 'exitCode', 'count', 'bytes', 'fileCount', 'segment']);
 
 let traces: AsyncLocalStorage<string> | undefined;
 let sessionId: string | undefined;

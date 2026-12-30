@@ -41,5 +41,6 @@ yarn-error.log*
 
 # Local docs
 /docs/**/local-*
+!/docs/guides/local-development.md
 release-assets/
 /release-body.md

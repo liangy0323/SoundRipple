@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { MODEL_PRESETS, PRESET_PROVIDERS, getThinkingCapability } from '@soundripple/shared';
 import type {
@@ -10,6 +10,7 @@ import type {
   ServiceProxy,
   SettingsSnapshot,
   SettingsChange,
+  TaskStart,
   ThinkingEffort,
 } from '@soundripple/shared';
 import type { ChatConnection, RecordingConnection, SecretCodec } from '@/types';
@@ -73,7 +74,9 @@ export class SettingsService {
     return this.db.prepare('SELECT * FROM preferences WHERE id=1').get()! as Record<string, unknown>;
   }
 
-  /** 头像按需加载，不为每张图片扫描整个音色库和聊天模型。 */
+  /**
+   * 头像按需加载，不为每张图片扫描整个音色库和聊天模型。
+   */
   mediaPreferences(row = this.preferences()): Pick<SettingsSnapshot, 'workRoot' | 'globalProxyUrl'> & {
     ark: ServiceProxy & { hasKey: boolean };
   } {
@@ -113,7 +116,9 @@ export class SettingsService {
     };
   }
 
-  /** 用当前加密凭据的随机引用隔离不同项目的克隆音色。 */
+  /**
+   * 用当前加密凭据的随机引用隔离不同项目的克隆音色。
+   */
   voiceScope(): string | null {
     return this.arkRef();
   }
@@ -274,6 +279,33 @@ export class SettingsService {
     return (this.db.prepare('SELECT secret_ref FROM chat_models WHERE id=?').get(id)?.secret_ref ?? null) as
       | string
       | null;
+  }
+
+  /**
+   * 编导队列只保留当前连接的摘要。换模型、地址、思考档位、代理或更换密钥后须重新确认。
+   */
+  directorScope(selection?: TaskStart['director']): string {
+    const state = this.read();
+    const current = this.find(state, state.activeModelId ?? '');
+    if (
+      selection &&
+      (selection.modelId !== current.id || selection.model !== current.model || selection.baseUrl !== current.baseUrl)
+    )
+      throw new SettingsError('编导模型已变更，请重新确认。');
+    if (!current.hasKey || !current.model) throw new SettingsError('请先配置编导模型。');
+    return createHash('sha256')
+      .update(
+        JSON.stringify([
+          current.id,
+          current.provider,
+          current.model,
+          current.baseUrl,
+          current.effort,
+          resolveProxy(current, state.globalProxyUrl),
+          this.modelRef(current.id),
+        ])
+      )
+      .digest('hex');
   }
 
   private find(snapshot: SettingsSnapshot, id: string): ChatModelSettings {

@@ -40,18 +40,18 @@ const fixture = (t) => {
 const file = (text, type = 'text/plain') => ({ bytes: new TextEncoder().encode(text).buffer, type });
 const work = { kind: 'work', title: '同名作品', cover: 'door' };
 
-test('建立十四张表，拒绝接管未知库、新版库和结构损坏的库', (t) => {
+test('建立二十二张表，拒绝接管未知库、新版库和结构损坏的库', (t) => {
   for (const sql of [
     'CREATE TABLE other(a TEXT)',
     'PRAGMA application_id=123',
-    'PRAGMA user_version=4',
+    'PRAGMA user_version=7',
     'DROP INDEX character_name',
   ]) {
     const root = temp(t);
     const path = join(root, 'soundripple.sqlite');
     const db = sql.startsWith('CREATE') ? new DatabaseSync(path) : openDatabase(root);
     if (!sql.startsWith('CREATE')) {
-      assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table'").get().n, 14);
+      assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_schema WHERE type='table'").get().n, 22);
       assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
     }
     db.exec(sql);
@@ -249,7 +249,7 @@ test('从版本二升级时先备份，已有作品保留，音色注册表为�
   old.close();
   const db = openDatabase(root, true);
   try {
-    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+    assert.equal(db.prepare('PRAGMA user_version').get().user_version, 6);
     assert.equal(readWorkspace(db, root).dramas[0].id, id);
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM voice_clones').get().n, 0);
     const [backup] = readdirSync(join(root, 'backups'));

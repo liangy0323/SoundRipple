@@ -6,18 +6,33 @@
       <span v-else class="line-review__count">共 {{ props.lines.length }} 句</span>
     </div>
     <div v-if="selected.length" class="line-review__batch">
-      <span>已选 {{ selected.length }} 句</span>
+      <span
+        >已选 {{ selected.length }} 句{{
+          !props.hideDelete && selected.length === props.lines.length ? ' · 至少保留一句' : ''
+        }}</span
+      >
       <base-select
         :model-value="''"
         :options="options"
         placeholder="批量改派给…"
         aria-label="批量改派"
         @update:model-value="emits('assign', selected, $event)"
+        @change="handleSyncSelect($event)"
       />
+      <base-button
+        v-if="!props.hideDelete"
+        class="line-review__delete"
+        variant="ghost"
+        size="sm"
+        icon="Trash2"
+        :disabled="selected.length >= props.lines.length"
+        @click="handleRequestDelete(selected)"
+        >删除所选</base-button
+      >
       <base-button variant="ghost" size="sm" @click="selected = []">取消选择</base-button>
     </div>
     <base-scrollbar :key="mode" class="line-review__scroll">
-      <div class="line-review__body">
+      <div ref="body" class="line-review__body">
         <div v-if="mode === 'issues' && !issues.length" class="line-review__clear">
           <base-icon icon="CircleCheck" :size="30" />
           <strong>重点问题已处理</strong>
@@ -33,12 +48,13 @@
             {{ group.name }} <small>{{ group.rows.length }} 句</small>
           </summary>
           <div
-            v-for="{ line, number } in group.rows"
+            v-for="{ line, number, issue, risks } in group.rows"
             :key="line.start"
             class="line-review__row"
+            :data-start="line.start"
             :class="{
-              'line-review__row--active': selected.includes(line.start),
-              'line-review__row--issue': line.issue,
+              'line-review__row--active': selection.has(line.start),
+              'line-review__row--issue': issue,
               'line-review__row--checked': line.checked,
             }"
           >
@@ -52,14 +68,22 @@
               :options="options"
               placeholder="待确认"
               :aria-label="'第' + number + '句说话人'"
+              :title="names.get(line.speaker) || '待确认'"
               @update:model-value="emits('assign', [line.start], $event)"
+              @change="handleSyncSelect($event, line.start)"
             />
             <button
               class="line-review__text"
               type="button"
               :title="'查看第' + number + '句原文'"
+              :aria-expanded="context === line.start"
               @click="handleContext(line)"
             >
+              <small
+                v-if="line.kind && line.kind !== 'dialogue' && line.kind !== 'narration'"
+                class="line-review__kind"
+                >{{ lineKinds[line.kind] }}</small
+              >
               {{ line.text }}
             </button>
             <div class="line-review__actions">
@@ -86,49 +110,121 @@
                 size="sm"
                 aria-label="拆开台词"
                 title="拆开台词"
-                :disabled="line.text.length < 2"
+                :disabled="!!line.spokenText || line.text.length < 2"
                 @click="handleSplit(line)"
               />
+              <base-button
+                v-if="!props.hideDelete"
+                class="line-review__delete"
+                variant="icon"
+                icon="Trash2"
+                size="sm"
+                :aria-label="'删除第' + number + '句台词'"
+                :title="props.lines.length === 1 ? '至少保留一句台词' : '删除这句台词'"
+                :disabled="props.lines.length === 1"
+                @click="handleRequestDelete([line.start])"
+              />
             </div>
-            <div v-if="line.issue" class="line-review__issue">
-              <base-icon icon="TriangleAlert" :size="15" />{{ line.issue }}
-              <base-button v-if="line.suggestion" size="sm" @click="emits('assign', [line.start], line.suggestion)"
-                >采纳 · {{ props.speakers.find((role) => role.id === line.suggestion)?.name }}</base-button
+            <div v-if="risks.length" class="line-review__issue" title="本地提示，仅供结合上下文复核">
+              <base-icon icon="TriangleAlert" :size="15" />疑似风险 · {{ risks.join('、') }}
+            </div>
+            <div v-if="line.spokenText" class="line-review__issue">
+              已润色 · 仅配音稿
+              <base-button size="sm" @click="emits('restore', line.start)">恢复原句</base-button>
+            </div>
+            <div v-if="issue" class="line-review__issue">
+              <base-icon icon="TriangleAlert" :size="15" />{{ issue }}
+              <span v-if="line.candidate">候选 · {{ line.candidate }}</span>
+              <base-button
+                v-if="line.suggestion && names.has(line.suggestion)"
+                size="sm"
+                @click="emits('assign', [line.start], line.suggestion)"
+                >采纳 · {{ names.get(line.suggestion) }}</base-button
               >
-              <base-button v-if="line.speaker" size="sm" @click="emits('assign', [line.start], line.speaker)"
+              <base-button
+                v-if="line.speaker && names.has(line.speaker)"
+                size="sm"
+                @click="emits('assign', [line.start], line.speaker)"
                 >保留原判</base-button
               >
             </div>
             <div v-if="context === line.start" class="line-review__context">
               {{ line.start > 90 ? '…' : '' }}{{ props.source.slice(Math.max(0, line.start - 90), line.start)
-              }}<mark>{{ line.text }}</mark
-              >{{ props.source.slice(line.start + line.text.length, line.start + line.text.length + 90)
-              }}{{ props.source.length > line.start + line.text.length + 90 ? '…' : '' }}
+              }}<mark>{{ line.originalText ?? line.text }}</mark
+              >{{
+                props.source.slice(
+                  line.start + (line.originalText ?? line.text).length,
+                  line.start + (line.originalText ?? line.text).length + 90
+                )
+              }}{{ props.source.length > line.start + (line.originalText ?? line.text).length + 90 ? '…' : '' }}
             </div>
           </div>
         </component>
       </div>
     </base-scrollbar>
-    <base-dialog v-model="splitting" title="拆开台词">
+    <base-dialog v-model="deleting" title="删除台词">
+      这些台词将从校对稿中删除，不再录制。原稿保留，可撤销上一步。
+      <div v-for="{ line, number } in pendingDelete" :key="line.start" class="line-review__excerpt">
+        <small>第 {{ number }} 句 · {{ names.get(line.speaker) || '待确认' }}</small>
+        <div>{{ line.text }}</div>
+      </div>
+      <template #footer>
+        <base-button @click="deleting = false">取消</base-button>
+        <base-button variant="danger" @click="handleDelete">删除 {{ pendingDelete.length }} 句</base-button>
+      </template>
+    </base-dialog>
+    <base-dialog v-model="splitting" class="line-review__dialog" title="拆开台词">
       <div v-if="target" class="line-review__split">
-        在原句中点击分界位置，再为两部分指定说话人。
-        <textarea readonly :value="target.text" aria-label="选择分界位置" @click="handleOffset" @keyup="handleOffset" />
-        <base-select v-model="first" :options="options" placeholder="前半句说话人" aria-label="前半句说话人" />
-        <span>{{ target.text.slice(0, offset) }}</span>
-        <base-select v-model="second" :options="options" placeholder="后半句说话人" aria-label="后半句说话人" />
-        <span>{{ target.text.slice(offset) }}</span>
+        <span
+          class="line-review__hint"
+          :class="{ 'line-review__hint--invalid': offset !== undefined && !validBoundary }"
+          role="status"
+        >
+          <base-icon icon="Scissors" />
+          {{
+            offset !== undefined && !validBoundary
+              ? '请在完整字符之间拆开，两边都要保留正文。'
+              : '点击原句选择分界，或用左右方向键微调。'
+          }}
+        </span>
+        <textarea
+          :key="target.start"
+          class="base-field"
+          readonly
+          autofocus
+          :value="target.text"
+          aria-label="选择分界位置"
+          @click="handleOffset"
+          @keyup="handleOffset"
+          @select="handleOffset"
+        />
+        <div class="line-review__preview" aria-live="polite">
+          <div class="line-review__piece">
+            <span>前半句</span>
+            <base-select v-model="first" :options="options" placeholder="选择说话人" aria-label="前半句说话人" />
+            <p v-if="validBoundary" ref="headPreview">{{ target.text.slice(0, offset) }}</p>
+            <small v-else>分界前的台词会显示在这里</small>
+          </div>
+          <div class="line-review__piece">
+            <span>后半句</span>
+            <base-select v-model="second" :options="options" placeholder="选择说话人" aria-label="后半句说话人" />
+            <p v-if="validBoundary">{{ target.text.slice(offset) }}</p>
+            <small v-else>分界后的台词会显示在这里</small>
+          </div>
+        </div>
       </div>
       <template #footer>
         <base-button @click="splitting = false">取消</base-button>
-        <base-button variant="primary" :disabled="!pieces.length" @click="handleApply">确认拆开</base-button>
+        <base-button variant="primary" :disabled="!canApply" @click="handleApply">确认拆开</base-button>
       </template>
     </base-dialog>
   </section>
 </template>
 
 <script setup lang="ts">
+import { canSplitLine } from '@soundripple/shared';
+import { contentRisks, lineKinds } from '@/utils';
 import type { ScriptLine, StudioSpeaker } from '@/types';
-import { splitLine } from '@/utils';
 
 const selected = defineModel<number[]>({ required: true });
 
@@ -148,6 +244,10 @@ interface Props {
    * 只读对照文本。
    */
   source: string;
+  /**
+   * 已确认的清单须重新进入校对后才能删除。
+   */
+  hideDelete?: boolean;
 }
 const props = defineProps<Props>();
 
@@ -155,6 +255,8 @@ const props = defineProps<Props>();
  * 所有编辑交给制作台统一撤销与复核。
  */
 interface Emits {
+  /** 清除当前配音改稿，原文位置不变。 */
+  restore: [start: number];
   /**
    * 逐句或批量更换说话人。
    */
@@ -162,36 +264,72 @@ interface Emits {
   /**
    * 用拆分后的片段替换原句。
    */
-  change: [lines: ScriptLine[]];
+  split: [start: number, offset: number, first: string, second: string];
+  /**
+   * 逐句或批量从校对稿中移除，原稿不变。
+   */
+  delete: [starts: number[]];
 }
+
 const emits = defineEmits<Emits>();
-const context = ref<number | undefined>(props.lines.find((line) => line.issue)?.start);
+const body = useTemplateRef<HTMLDivElement>('body');
+const headPreview = useTemplateRef<HTMLParagraphElement>('headPreview');
 const target = shallowRef<ScriptLine>();
 const splitting = ref(false);
+const deleting = ref(false);
+const pendingDelete = shallowRef<typeof rows.value>([]);
 const first = ref('');
 const second = ref('');
-const offset = ref(0);
-const rows = computed(() => props.lines.map((line, index) => ({ line, number: index + 1 })));
-const issues = computed(() => rows.value.filter(({ line }) => line.issue));
+const offset = ref<number>();
+const selection = computed(() => new Set(selected.value));
+const names = computed(() => new Map(props.speakers.map((role) => [role.id, role.name])));
+const rows = computed(() =>
+  props.lines.map((line, index) => ({
+    line,
+    number: index + 1,
+    risks: contentRisks(line.text),
+    issue: line.issue || (!line.speaker ? '请确认说话人' : ''),
+  }))
+);
+const risky = computed(() => rows.value.filter((row) => row.risks.length));
+const issues = computed(() => rows.value.filter(({ issue }) => issue));
+const context = ref<number | undefined>(issues.value[0]?.line.start);
 const mode = ref(issues.value.length ? 'issues' : 'all');
 const modes = computed(() => [
   { value: 'issues', label: '重点核对 ' + issues.value.length },
   { value: 'all', label: '全部台词' },
   { value: 'roles', label: '按角色看' },
+  ...(risky.value.length ? [{ value: 'risk', label: '疑似风险 ' + risky.value.length }] : []),
 ]);
 const options = computed(() => props.speakers.map(({ id, name }) => ({ value: id, label: name })));
+watch(risky, (rows) => {
+  if (!rows.length && mode.value === 'risk') mode.value = 'all';
+});
 const groups = computed(() => {
+  if (mode.value === 'risk') return [{ key: 'risk', name: '', rows: risky.value }];
   if (mode.value !== 'roles')
     return [{ key: mode.value, name: '', rows: mode.value === 'issues' ? issues.value : rows.value }];
-  return [...options.value, { value: '', label: '待确认' }]
-    .map(({ value, label }) => ({
-      key: value,
-      name: label,
-      rows: rows.value.filter(({ line }) => line.speaker === value),
-    }))
-    .filter((group) => group.rows.length);
+  const byRole = new Map<string, typeof rows.value>();
+  for (const row of rows.value) {
+    const id = row.line.speaker;
+    const group = byRole.get(id);
+    if (group) group.push(row);
+    else byRole.set(id, [row]);
+  }
+  return [...byRole].map(([key, lines]) => ({ key, name: names.value.get(key) ?? '待确认', rows: lines }));
 });
-const pieces = computed(() => (target.value ? splitLine(target.value, offset.value, first.value, second.value) : []));
+const validBoundary = computed(
+  () => target.value && offset.value !== undefined && canSplitLine(target.value.text, offset.value)
+);
+const canApply = computed(() => validBoundary.value && names.value.has(first.value) && names.value.has(second.value));
+
+// 原生 select 会在提交前先改变显示值。只回显已保存的归属，失败时同一个选项仍可重试。
+const handleSyncSelect = async (event: Event, start?: number): Promise<void> => {
+  const select = event.target as HTMLSelectElement;
+  await nextTick();
+  if (!select.isConnected) return;
+  select.value = start === undefined ? '' : (props.lines.find((line) => line.start === start)?.speaker ?? '');
+};
 
 const handleContext = (line: ScriptLine): void => {
   context.value = context.value === line.start ? undefined : line.start;
@@ -201,41 +339,79 @@ const handleLocate = async (start: number): Promise<void> => {
   mode.value = 'all';
   context.value = start;
   await nextTick();
-  document.querySelector('.line-review__context')?.scrollIntoView({ block: 'center' });
+  if (mode.value !== 'all' || context.value !== start) return;
+  const text = body.value?.querySelector<HTMLButtonElement>('[data-start="' + start + '"] .line-review__text');
+  text?.focus({ preventScroll: true });
+  text?.scrollIntoView({ block: 'center' });
 };
 
 const handleSplit = (line: ScriptLine): void => {
   target.value = line;
   first.value = line.speaker;
   second.value = '';
-  offset.value = 0;
+  offset.value = undefined;
   splitting.value = true;
 };
 
+const handleRequestDelete = (starts: number[]): void => {
+  if (!starts.length || starts.length >= props.lines.length) return;
+  const targets = new Set(starts);
+  pendingDelete.value = rows.value.filter(({ line }) => targets.has(line.start));
+  deleting.value = pendingDelete.value.length === starts.length;
+};
+
+const handleDelete = (): void => {
+  if (!deleting.value) return;
+  deleting.value = false;
+  emits(
+    'delete',
+    pendingDelete.value.map(({ line }) => line.start)
+  );
+};
+
 const handleOffset = (event: Event): void => {
-  offset.value = (event.target as HTMLTextAreaElement).selectionStart;
+  const input = event.target as HTMLTextAreaElement;
+  if (!target.value) return;
+  // textarea 把 Windows 的 CRLF 归一为 LF，持久化分界仍须以原稿 UTF-16 位置为准。
+  const text = target.value.text;
+  let point = input.selectionDirection === 'forward' ? input.selectionEnd : input.selectionStart;
+  for (let i = text.indexOf('\r\n'); i >= 0 && i < point; i = text.indexOf('\r\n', i + 2)) point++;
+  offset.value = point;
 };
 
 const handleApply = (): void => {
-  if (!pieces.value.length) return;
-  emits(
-    'change',
-    props.lines.flatMap((line) => (line === target.value ? pieces.value : [line]))
-  );
+  const line = target.value;
+  if (!splitting.value || !canApply.value || !line || offset.value === undefined || !props.lines.includes(line)) return;
+  emits('split', line.start, offset.value, first.value, second.value);
   splitting.value = false;
-  mode.value = 'all';
+  void handleLocate(line.start);
 };
+
+// 长台词默认展示分界两侧相邻的文字，调整光标时无需滚动查找句末。
+watch(
+  offset,
+  () => {
+    const preview = headPreview.value;
+    if (preview) preview.scrollTop = preview.scrollHeight;
+  },
+  { flush: 'post' }
+);
 
 watch(
   () => props.lines,
-  () => {
-    context.value = mode.value === 'issues' ? issues.value[0]?.line.start : undefined;
+  (lines) => {
+    deleting.value = false;
+    if (target.value && !lines.includes(target.value)) splitting.value = false;
+    if (mode.value === 'issues') context.value = issues.value[0]?.line.start;
+    else if (!lines.some((line) => line.start === context.value)) context.value = undefined;
   }
 );
 
-watch(mode, () => {
+watch(mode, (next) => {
   selected.value = [];
+  if (next === 'issues') context.value = issues.value[0]?.line.start;
 });
+
 watch(issues, (next, previous) => {
   if (!next.length && previous.length && mode.value === 'issues') mode.value = 'all';
   if (next.length && !previous.length) {
@@ -243,6 +419,8 @@ watch(issues, (next, previous) => {
     context.value = next[0].line.start;
   }
 });
+
+defineExpose({ locate: handleLocate });
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

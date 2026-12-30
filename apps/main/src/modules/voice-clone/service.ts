@@ -103,9 +103,10 @@ export class CloneService {
   }
 
   private async list(): Promise<CloneResult> {
+    const records = await this.records();
     const scope = this.settings.voiceScope();
     return {
-      items: (await this.records()).map(({ record: r, references }) => ({
+      items: records.map(({ record: r, references, usable }) => ({
         ...r.profile,
         id: r.id,
         stage: r.stage,
@@ -115,7 +116,7 @@ export class CloneService {
         durationMs: r.durationMs,
         references,
         sameAccount: scope === r.scope,
-        available: scope === r.scope && r.stage === 'saved',
+        available: scope === r.scope && r.stage === 'saved' && usable,
         busy: this.active && this.currentId === r.id,
       })),
     };

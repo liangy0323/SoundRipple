@@ -1,4 +1,4 @@
-// 音色注册与直接参考共用 Seed Audio 1.5 的单段限制，见 docs/seed-audio-1-5.md §4。
+// 与音色采集页统一使用十进制的 15 MB 上限，见 docs/design/voice.md。
 const maxBytes = 15_000_000;
 
 const isMp3 = (bytes: Uint8Array): boolean => {

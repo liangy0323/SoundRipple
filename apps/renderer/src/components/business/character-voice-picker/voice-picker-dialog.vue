@@ -36,20 +36,7 @@
           class="voice-picker__row"
           :class="{ 'voice-picker__row--selected': voice.id === voiceId }"
         >
-          <base-button
-            variant="icon"
-            class="voice-picker__preview"
-            :aria-label="(playing === voice ? '停止试听' : '试听') + voice.name"
-            :aria-pressed="playing === voice"
-            :disabled="voice.hasSample === false"
-            @click="playing = playing === voice ? undefined : voice"
-          >
-            <voice-avatar class="voice-picker__avatar" :src="voice.avatar" :wave="playing === voice ? wave : undefined">
-              <span v-if="voice.hasSample !== false" class="voice-picker__play"
-                ><base-icon :icon="playing === voice ? 'Pause' : 'Play'" :size="14"
-              /></span>
-            </voice-avatar>
-          </base-button>
+          <voice-preview-avatar class="voice-picker__preview" :voice="voice" />
           <button
             type="button"
             class="voice-picker__select"
@@ -57,36 +44,35 @@
             @click="handleSelect(voice.id)"
           >
             <span class="voice-picker__details">
-              <span
-                ><strong>{{ voice.name }}</strong> {{ voice.age }}{{ voice.gender }}</span
-              >
-              <span>{{ voice.style || (voice.source === 'system' ? voice.id.slice(4) : '') }}</span>
+              <span>
+                <strong>{{ voice.name }}</strong> {{ voice.age }}{{ voice.gender }}
+                <span v-if="voice.hasSample === false"> · 暂无试听</span>
+              </span>
+              <span>{{ voice.style || (voice.id.startsWith('ark:') ? voice.id.slice(4) : '') }}</span>
             </span>
             <base-icon v-if="voice.id === voiceId" icon="Check" />
           </button>
         </div>
       </base-scrollbar>
-      <sound-empty v-else class="page__empty" :size="140" :title="filtered ? '没有找到匹配的音色' : '暂无可用音色'" />
+      <sound-empty
+        v-else
+        class="page__empty"
+        :size="140"
+        :title="filtered ? '没有找到匹配的音色' : '暂无可用音色'"
+        :description="emptyHint"
+      />
     </div>
-    <voice-player
-      v-if="playing"
-      :key="playing.id"
-      v-model:wave="wave"
-      class="voice-picker__player"
-      :voice="playing"
-      @close="playing = undefined"
-    />
+    <voice-preview-player v-if="current" class="voice-picker__player" />
     <p v-else class="voice-picker__hint">点击头像试听，点击名称选择。同一音色可用于多个角色。</p>
   </base-dialog>
 </template>
 
 <script setup lang="ts">
 import SoundEmpty from '@/components/business/sound-empty/index.vue';
-import VoiceAvatar from '@/components/business/voice-avatar/index.vue';
-import VoicePlayer from '@/components/business/voice-player/index.vue';
-import { getVoiceFilterOptions, useVoiceFilters, useVoiceRows } from '@/composables';
+import VoicePreviewAvatar from './voice-preview-avatar.vue';
+import VoicePreviewPlayer from './voice-preview-player.vue';
+import { getVoiceFilterOptions, useVoiceFilters, useVoicePreview, useVoiceRows } from '@/composables';
 import { useSettingsStore, useStudioStore } from '@/stores';
-import type { Voice, VoiceWaveSource } from '@/types';
 
 const voiceId = defineModel<string>({ required: true });
 
@@ -100,10 +86,15 @@ interface Props {
    * 直接换声时标明目标角色。
    */
   title?: string;
+  /**
+   * 本角色原本绑定的音色版本已失效，换声时排除同一标识。
+   */
+  unavailableId?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), { title: '选择配音音色' });
 
+const { current, stop } = useVoicePreview();
 const settings = useSettingsStore();
 const { availableVoices, voices: library } = storeToRefs(useStudioStore());
 const sources = [
@@ -111,11 +102,10 @@ const sources = [
   { label: '克隆音色', value: 'clone' },
 ];
 const source = ref('system');
-const playing = shallowRef<Voice>();
-const wave = shallowRef<VoiceWaveSource>();
 
+const canSelect = (id: string): boolean => id !== props.unavailableId && availableVoices.value.has(id);
 const voices = computed(() =>
-  open.value ? library.value.filter((voice) => !voice.preview && voice.source === source.value) : []
+  open.value ? library.value.filter((voice) => voice.source === source.value && canSelect(voice.id)) : []
 );
 const { age, gender, keyword, rows, reset } = useVoiceFilters(voices);
 const { visible, handleScroll } = useVoiceRows(rows);
@@ -123,27 +113,34 @@ const filtered = computed(() => age.value !== 'all' || gender.value !== 'all' ||
 
 const ageOptions = computed(() => getVoiceFilterOptions(voices.value, 'age'));
 const genderOptions = computed(() => getVoiceFilterOptions(voices.value, 'gender'));
+const emptyHint = computed(() => {
+  if (filtered.value) return '换个关键词或重置筛选条件。';
+  if (props.unavailableId && availableVoices.value.get(props.unavailableId)?.source === source.value)
+    return '原音色版本已失效，请切换音色来源或前往「我的音色」添加新音色。';
+  return source.value === 'system' ? '请先在「我的音色」中同步系统音色。' : '在「我的音色」中保存克隆音色后即可选用。';
+});
 
 const handleSelect = (id: string): void => {
+  if (!open.value || !canSelect(id)) return;
   voiceId.value = id;
   open.value = false;
 };
 
-watch(open, (visible) => {
-  if (!visible) {
-    playing.value = undefined;
-    return;
-  }
-  void settings.ensureSpeakerProfiles();
-  source.value = availableVoices.value.get(voiceId.value)?.source ?? 'system';
-  reset();
-});
+watch(
+  open,
+  (visible) => {
+    if (!visible) {
+      stop();
+      return;
+    }
+    void settings.ensureSpeakerProfiles();
+    source.value = availableVoices.value.get(voiceId.value)?.source ?? 'system';
+    reset();
+  },
+  { immediate: true }
+);
 
 watch(source, reset);
-
-watch(rows, (items) => {
-  if (playing.value) playing.value = items.find((item) => item.id === playing.value?.id);
-});
 </script>
 
 <style lang="scss" src="./voice-picker-dialog.scss" scoped></style>

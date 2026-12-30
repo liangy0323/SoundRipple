@@ -1,16 +1,18 @@
-import type { Drama, EpisodeTask, ScriptLine, StudioSpeaker, StudioStage } from '@/types';
+import { assignLineKind, canSplitLine } from '@soundripple/shared';
+import type { Drama, EpisodeTask, ScriptLine, ScriptRow, StudioSpeaker, StudioStage } from '@/types';
 
 /**
  * 运行中的任务优先，完成或取消后由制作台实际阶段决定下一步。
  */
-export const episodeAction = (stage: StudioStage, task?: EpisodeTask): string => {
+export const episodeAction = (stage: StudioStage, task?: EpisodeTask, hasMaster = false): string => {
   if (task?.status === 'queued') return '查看排队';
+  if (task?.recording && ['paused', 'failed', 'blocked'].includes(task.status)) return '查看并处理';
   if (task && task.status !== 'done') return '查看进度';
   if (stage === 'source') return '制作剧本';
   if (stage === 'cast') return '角色配音';
   if (stage === 'review') return '校对台词';
   if (stage === 'produce') return '进入制作';
-  return '继续制作';
+  return hasMaster ? '回听成品' : '继续制作';
 };
 
 /**
@@ -25,6 +27,51 @@ export const studioSpeakers = (drama: Drama): StudioSpeaker[] => [
   { id: narrator, name: '旁白', voiceId: drama.narratorVoiceId ?? '' },
   ...drama.characters,
 ];
+
+/**
+ * 各处统一使用剧本中的发声方式。
+ */
+export const lineKinds = {
+  dialogue: '对白',
+  narration: '叙述',
+  thought: '心声',
+  message: '群消息',
+  broadcast: '播报',
+  note: '便条',
+};
+
+/**
+ * 阅读和导出使用同一份逐句标签。保留未建角色和争议人选，不把猜测当作已确认的发声者。
+ */
+export const getScriptRows = (lines: readonly ScriptLine[], speakers: readonly StudioSpeaker[]): ScriptRow[] => {
+  const names = new Map(speakers.map(({ id, name }) => [id, name]));
+  return lines.map(({ start, text, speaker, kind, candidate, suggestion, issue }) => {
+    const name = names.get(speaker);
+    const alternative = candidate || (suggestion && names.get(suggestion));
+    const reason = issue || (!name ? '请确认说话人' : undefined);
+    return {
+      start,
+      text,
+      label: name || alternative || '待确认',
+      kind: kind ? lineKinds[kind] : '',
+      issue: reason && alternative && name && name !== alternative ? reason + ' · 候选 ' + alternative : reason,
+    };
+  });
+};
+
+/**
+ * 按原文顺序逐行导出，保留重复台词和必要的语义标注。
+ */
+export const formatScript = (rows: readonly ScriptRow[]): string =>
+  rows
+    .map(({ text, label, kind, issue }) => {
+      const detail = [
+        kind !== '对白' && kind !== '叙述' ? kind : '',
+        issue && label !== '待确认' ? '待确认' : '',
+      ].filter(Boolean);
+      return label + (detail.length ? '（' + detail.join(' · ') + '）' : '') + '：' + text;
+    })
+    .join('\n');
 
 /**
  * 只识别本地可以定位的署名。无依据的引语留给作者，不自动塞给旁白。
@@ -82,20 +129,45 @@ export const analyzeScript = (text: string, speakers: readonly StudioSpeaker[], 
 export const assignLines = (lines: readonly ScriptLine[], starts: readonly number[], speaker: string): ScriptLine[] => {
   const selection = new Set(starts);
   return lines.map((line) =>
-    selection.has(line.start) ? { ...line, speaker, issue: undefined, suggestion: undefined, checked: true } : line
+    selection.has(line.start)
+      ? {
+          ...line,
+          speaker,
+          kind: assignLineKind(line.kind, speaker),
+          candidate: undefined,
+          candidateRev: undefined,
+          issue: undefined,
+          suggestion: undefined,
+          checked: true,
+        }
+      : line
   );
 };
 
 /**
- * 在原文光标位置拆开混合台词，不允许空句或拆开代理对。
+ * 在原文光标位置拆开混合台词。原句之前和之后的非朗读范围各自保留，避免遗漏或重复。
  */
 export const splitLine = (line: ScriptLine, offset: number, first: string, second: string): ScriptLine[] => {
-  const head = line.text.slice(0, offset);
-  const tail = line.text.slice(offset);
-  if (!head.trim() || !tail.trim() || !first || !second || /[\uD800-\uDBFF]$/.test(head)) return [];
+  if (!first || !second || !canSplitLine(line.text, offset)) return [];
+  const before = line.excluded?.filter((item) => item.end <= line.start);
+  const after = line.excluded?.filter((item) => item.start >= line.start + line.text.length);
   return [
-    { start: line.start, text: head, speaker: first, checked: true },
-    { start: line.start + offset, text: tail, speaker: second, checked: true },
+    {
+      start: line.start,
+      text: line.text.slice(0, offset),
+      speaker: first,
+      kind: assignLineKind(line.kind, first),
+      checked: true,
+      ...(before?.length && { excluded: before }),
+    },
+    {
+      start: line.start + offset,
+      text: line.text.slice(offset),
+      speaker: second,
+      kind: assignLineKind(line.kind, second),
+      checked: true,
+      ...(after?.length && { excluded: after }),
+    },
   ];
 };
 

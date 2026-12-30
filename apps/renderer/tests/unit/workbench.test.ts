@@ -60,13 +60,20 @@ it('附件重试失败继续保留标识，恢复后只加载目标会话，其�
   };
   const empty: WorkspaceSnapshot = { dramas: [], voices: [], activity: {}, unavailable: [offline] };
   const load = rs.fn(async (): Promise<WorkspaceSnapshot> => empty);
+  load.mockResolvedValueOnce({
+    ...empty,
+    dramas: [
+      { ...saved, id: draft.id, dramaTitle: draft.dramaTitle, episodes: [{ ...saved.episodes[0], id: 'draft' }] },
+    ],
+  });
   const pinia = createPinia();
   rs.stubGlobal('window', {
     electronAPI: { window: { setCloseGuard: rs.fn(), onCloseRequested: () => rs.fn() }, workspace: { load } },
   });
   try {
     const studio = useStudioStore(pinia);
-    await studio.initialize([draft], [], {});
+    await studio.initialize();
+    const original = studio.dramas[0];
     const session = studio.getSession(draft.id, 'draft');
     expect(await studio.retryDrama(offline.id)).toBe(false);
     expect(load).toHaveBeenLastCalledWith({ retry: offline.id });
@@ -78,7 +85,7 @@ it('附件重试失败继续保留标识，恢复后只加载目标会话，其�
     expect(studio.dramaCount).toBe(2);
     expect(studio.stageFor(offline.id, 'episode')).toBe('review');
     expect(studio.getSession(draft.id, 'draft')).toBe(session);
-    expect(studio.dramas.find((item) => item.id === draft.id)).toBe(draft);
+    expect(studio.dramas.find((item) => item.id === draft.id)).toBe(original);
   } finally {
     disposePinia(pinia);
     rs.unstubAllGlobals();

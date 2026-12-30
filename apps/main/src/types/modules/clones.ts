@@ -50,8 +50,21 @@ export type CloneStorageCommand =
   | { op: 'write'; record: CloneRecord; source?: WorkspaceFile; sample?: WorkspaceFile }
   | { op: 'delete'; id: string };
 
+/**
+ * 存储线程返回的本地音色资料，当前凭据由主进程另行核对。
+ */
 export interface StoredClone {
+  /**
+   * 注册与试听记录。
+   */
   record: CloneRecord;
+  /**
+   * 当前验收记录是否与有效的本地音色版本一致。
+   */
+  usable: boolean;
+  /**
+   * 使用此音色的作品和角色。
+   */
   references: string[];
 }
 

@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ArkVoice, WorkspaceCommand, WorkspaceReceipt, WorkspaceVoice } from '@soundripple/shared';
 import { cancelArchivedTasks } from './tasks';
+import { linkCandidate } from './scripts';
 import { stageAsset } from './assets';
+import { selectVersion } from './casting';
+import { revokeConfirmation, saveReview } from './review';
 import { transaction } from './connection';
 import { appendEpisodes, importBook, saveOutline } from './manuscript';
 
@@ -42,34 +45,6 @@ const bindSpeaker = (db: DatabaseSync, speaker: ArkVoice, now: number): void => 
     VALUES(?,?,'system',1,'ark','public','doubao-seed-audio-1-5-261128',?,'ready',?)
     ON CONFLICT(voice_id,revision) DO NOTHING`
   ).run(randomUUID(), speaker.id, speaker.id.slice(4), now);
-};
-
-/**
- * 原音色未变时保留原版本，不因修改简介切换到后续版本。
- */
-const selectVersion = (
-  db: DatabaseSync,
-  voiceId: string,
-  previous: string | null,
-  development: boolean,
-  now: number
-): string => {
-  const row = db
-    .prepare(
-      `SELECT v.id FROM voice_versions v JOIN voices s ON s.id=v.voice_id
-    WHERE s.id=? AND s.archived_at IS NULL AND v.revoked_at IS NULL AND (v.expires_at IS NULL OR v.expires_at>?)
-    AND ((v.state='ready' AND (v.origin='system' OR v.accepted_at IS NOT NULL)) OR (? AND v.state='preview'))
-    ORDER BY (v.id=?) DESC, v.revision DESC LIMIT 1`
-    )
-    .get(voiceId, now, Number(development), previous);
-  if (
-    !row ||
-    (previous &&
-      row.id !== previous &&
-      db.prepare('SELECT 1 FROM voice_versions WHERE id=? AND voice_id=?').get(previous, voiceId))
-  )
-    throw new Error('所选音色不可用');
-  return String(row.id);
 };
 
 /**
@@ -115,7 +90,8 @@ export const saveWorkspace = (
   command: WorkspaceCommand,
   development = false,
   speaker?: ArkVoice,
-  scope?: string
+  scope?: string,
+  systemIds?: readonly string[]
 ): WorkspaceReceipt => {
   const work = command.kind === 'work' ? command : undefined;
   if (work?.book && work.episode) throw new Error('只能选择一种导入方式');
@@ -132,16 +108,6 @@ export const saveWorkspace = (
         : command.kind === 'narrator'
           ? command.voiceId
           : undefined;
-    if (
-      voiceId?.startsWith('clone:') &&
-      (!scope ||
-        !db
-          .prepare(
-            "SELECT 1 FROM voice_versions WHERE voice_id=? AND scope_key=? AND accepted_at IS NOT NULL AND revoked_at IS NULL AND state='ready'"
-          )
-          .get(voiceId, scope))
-    )
-      throw new Error('请核对克隆音色及其方舟项目');
     if (voiceId?.startsWith('ark:')) {
       if (!speaker || speaker.id !== voiceId || !/^ark:[a-zA-Z0-9_-]{1,160}$/.test(voiceId))
         throw new Error('请从官方目录中选取音色');
@@ -188,7 +154,8 @@ export const saveWorkspace = (
           role.voiceId,
           prior ? String(prior.voice_version_id) : null,
           development,
-          now
+          now,
+          scope
         );
         result.characterId = role.id ?? randomUUID();
         if (prior)
@@ -203,6 +170,18 @@ export const saveWorkspace = (
           db.prepare(
             'INSERT INTO characters(id,drama_id,name,role,voice_version_id,description,created_at) VALUES(?,?,?,?,?,?,?)'
           ).run(result.characterId, id, role.name.trim(), role.role, version, role.description, now);
+        if (prior && prior.voice_version_id !== version) revokeConfirmation(db, id, result.characterId);
+        if (command.candidate) result.linked = linkCandidate(db, id, command.candidate, result.characterId);
+        break;
+      }
+      case 'link': {
+        result.linked = linkCandidate(db, id, command.candidate, command.characterId);
+        break;
+      }
+      case 'review': {
+        result.review = saveReview(db, command, scope, systemIds);
+        if (result.review.reviewRev === command.reviewRev) return result;
+        db.prepare('UPDATE episodes SET last_edit_at=? WHERE id=?').run(now, command.episodeId);
         break;
       }
       case 'narrator': {
@@ -211,9 +190,12 @@ export const saveWorkspace = (
           command.voiceId,
           existing?.narrator_version_id ? String(existing.narrator_version_id) : null,
           development,
-          now
+          now,
+          scope
         );
         db.prepare('UPDATE dramas SET narrator_version_id=? WHERE id=?').run(version, id);
+        if (existing?.narrator_version_id && existing.narrator_version_id !== version)
+          revokeConfirmation(db, id, '@narrator');
         break;
       }
       case 'outline':
