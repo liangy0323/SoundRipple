@@ -1,5 +1,4 @@
 import type { DirectorInput, DirectorMessages, DirectorResult } from '@/types';
-import { findAuthorNote } from '@soundripple/shared';
 import { alignLines, compareReadings, QUOTES, splitSource } from './lines';
 
 export { suggestSpeaker } from './review';
@@ -61,10 +60,7 @@ export const analyzeBlock = async (
   input: DirectorInput,
   ask: (messages: DirectorMessages) => Promise<string>
 ): Promise<DirectorResult> => {
-  const { offset } = input;
-  const note = findAuthorNote(input.source);
-  // 前后文也只取剧情正文。旧检查点已经落在附言中的任务保留全稿坐标，读取时统一排除。
-  const source = note && offset < note.start ? input.source.slice(0, note.start) : input.source;
+  const { source, offset } = input;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= source.length || boundary(source, offset) !== offset)
     throw new Error('DIRECTOR_RESPONSE');
   const start = offset + (source.slice(offset).match(/^\s*/u)?.[0].length ?? 0);
@@ -87,10 +83,6 @@ export const analyzeBlock = async (
       read('独立复核。检查前后署名、代词、跨段接话和消息来源。被叫到的人不一定在说话。心声前的引导语及标点留给旁白。'),
     ]);
     const lines = compareReadings(draft, review);
-    if (note && end === note.start) {
-      (lines[lines.length - 1].excluded ??= []).push(note);
-      return { end: note.end, lines };
-    }
     return { end, lines };
   }
   throw new Error('DIRECTOR_LIMIT');

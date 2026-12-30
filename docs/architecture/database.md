@@ -26,7 +26,7 @@
 
 ## 从原稿追到成片
 
-1. [整本导入](../../apps/main/src/infrastructure/database/manuscript.ts)保留原文件和提取文本。目录用原文 UTF-16 行首偏移定位。确认时校验目录，再把清洗后的各章正文写入单集。重复确认返回原有剧集 ID。
+1. [整本导入](../../apps/main/src/infrastructure/database/manuscript.ts)保留原文件和提取文本。目录用原文 UTF-16 行首偏移定位。确认时校验目录，按标题和章节分隔线切分原文，写入单集。单集提取按当前版本读取，用户确认排除后新增原稿版本，整本原稿不变。重复确认返回原有剧集 ID。
 2. [修改单集原稿](../../apps/main/src/infrastructure/database/workspace.ts)追加 `episode_sources` 版本，切换 `episodes.source_rev` 并清空本集当前制作状态。旧版本仍可追溯。
 3. [编导](../../apps/main/src/infrastructure/database/scripts.ts)逐块写入原文区间。最后一块完成时才发布新版。人工校对存入 `episodes.preparation_json`，包括当前台词、上一步撤销内容和已确认的音色版本。
 4. [校对](../../apps/main/src/infrastructure/database/review.ts)只改演绎稿。角色归作品，音色跨作品复用。角色和旁白绑定具体的音色版本。更换角色或旁白的音色后，只有该说话人出场的剧集需要重新确认。

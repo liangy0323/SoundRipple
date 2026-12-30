@@ -6,7 +6,7 @@
           <header class="page-workspace__section-head">
             <h2>快捷入口</h2>
           </header>
-          <creation-entries illustrated />
+          <creation-entries illustrated @create="handleCreate" />
         </section>
 
         <section class="page-workspace__section">
@@ -39,7 +39,7 @@
             class="page-workspace__empty"
             :size="144"
             :title="dramaCount ? '还没有最近编辑的剧集' : '还没有作品'"
-            :description="dramaCount ? undefined : '前往「有声剧」新建作品，再导入整本原稿或添加单集。'"
+            :description="dramaCount ? undefined : '点击上方「新建有声剧」，再导入整本原稿或添加单集。'"
           >
             <base-button v-if="dramaCount" variant="ghost" @click="router.push({ name: 'dramas' })"
               >查看有声剧</base-button
@@ -70,6 +70,12 @@ const studio = useStudioStore();
 const { dramas, unavailableDramas, dramaCount, recentEpisodes, activity, voices } = storeToRefs(studio);
 const voiceCount = computed(() => voices.value.filter((voice) => !voice.preview).length);
 const playing = ref('');
+
+/** 导航成功后再打开新建弹窗，返回列表时不重复触发。 */
+const handleCreate = async (): Promise<void> => {
+  const failure = await router.push({ name: 'dramas' });
+  if (!failure && router.currentRoute.value.name === 'dramas') studio.openWork('new');
+};
 </script>
 
 <style lang="scss" src="./index.scss" scoped></style>

@@ -80,6 +80,12 @@
               <span>{{ drama.manuscript.confirmed ? '已生成剧集' : '待确认章节' }}</span>
               {{ drama.manuscript.confirmed ? '查看原稿' : '继续确认章节' }}<base-icon icon="ChevronRight" />
             </button>
+            <small
+              v-if="studio.isDesktop && settings.isLlmReady && drama.episodes.length"
+              class="page-drama-workspace__extraction"
+            >
+              首次打开未制作的剧集时，将发送本集原稿给 {{ settings.activeModel?.model }} 提取正文，可能产生文本费用。
+            </small>
             <episode-list
               v-if="drama.episodes.length"
               :drama="drama"
@@ -143,12 +149,13 @@ import CreationEntries from '@/components/business/creation-entries/index.vue';
 import CharacterDialog from '@/components/business/character-dialog/index.vue';
 import DramaHero from './components/drama-hero/index.vue';
 import EpisodeList from './components/episode-list/index.vue';
-import { useStudioStore } from '@/stores';
+import { useStudioStore, useSettingsStore } from '@/stores';
 import type { CreationMode, DramaCharacter } from '@/types';
 
 const route = useRoute();
 const router = useRouter();
 const studio = useStudioStore();
+const settings = useSettingsStore();
 const { dramas } = storeToRefs(studio);
 const { openWork } = studio;
 

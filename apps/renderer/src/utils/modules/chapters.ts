@@ -1,8 +1,13 @@
 import type { BookChapter, BookManuscript, Drama } from '@/types';
-import { planManuscript, type ManuscriptPlan } from '@soundripple/shared';
+import { planManuscript } from '@soundripple/shared';
 
 const chapterPattern =
   /^(?:第[ \t\u3000]*[零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾\d０-９]+[ \t\u3000]*[章回話话]|(?:序章|序言|楔子|引子|前言|尾声|终章|后记|番外)(?=$|[\s：:·（(一二三四五六七八九十\d])|chapter\s+(?:\d+|[ivxlcdm]+)\b)/iu;
+// 正常章号允许卷名和标题末标点。仅在独立分隔线之后放宽对错字、漏字章号的识别。
+const titledChapter =
+  /^(?:[\p{L}\p{N}·]{1,20}\s+)?(?:第[零〇一二三四五六七八九十百千万两\d０-９]+[章回話话]|番外篇)(?=$|[\s：:])/u;
+const dividedChapter =
+  /^(?:[\p{L}\p{N}·]{1,20}\s+)?(?:[第帝]?(?=[\p{Script=Han}]{0,14}[零〇一二三四五六七八九十百千万两\d０-９])[\p{Script=Han}\d０-９]{1,15}[章张]|第[零〇一二三四五六七八九十百千万两\d０-９]+|番外篇)[：:；]/u;
 const sectionPattern = /^第[ \t\u3000]*[零〇一二三四五六七八九十百千万两\d０-９]+[ \t\u3000]*节/u;
 const markdownHeading = /^(#{1,6})\s+(.+)$/u;
 const volumePattern = /^第[零〇一二三四五六七八九十百千万两\d０-９]+[卷部篇]/u;
@@ -26,19 +31,28 @@ export const detectHeadings = (text: string, outline: ReadonlyMap<number, number
   const sections = new Set<number>();
   const levels = new Map<number, number>();
   let fence = '';
+  let divider = false;
   for (const { index = 0, 0: raw } of text.matchAll(/[^\r\n]+/g)) {
     const line = raw.trim();
+    if (!line) continue;
+    const separated = divider;
+    divider = !fence && /^-{8,}$/u.test(line);
     const delimiter = line.match(/^(?:`{3,}|~{3,})/)?.[0];
     if (delimiter) {
       if (!fence) fence = delimiter;
       else if (delimiter.startsWith(fence)) fence = '';
       continue;
     }
-    if (fence || !line || line.length > 100) continue;
+    if (fence || divider || line.length > 100) continue;
     const title = chapterTitle(line);
-    if (!title || volumePattern.test(title) || /^(?:目录|目次|contents)$/i.test(title)) continue;
+    if (!title || (volumePattern.test(title) && !titledChapter.test(title)) || /^(?:目录|目次|contents)$/i.test(title))
+      continue;
     const level = outline.get(index) ?? line.match(markdownHeading)?.[1].length;
     if (level) levels.set(index, level);
+    if (titledChapter.test(title) || (separated && dividedChapter.test(title))) {
+      numbered.add(index);
+      continue;
+    }
     if (!level && /[。！？；，]$/u.test(title)) continue;
     if (chapterPattern.test(title)) numbered.add(index);
     else if (sectionPattern.test(title)) sections.add(index);
@@ -67,24 +81,24 @@ export const detectHeadings = (text: string, outline: ReadonlyMap<number, number
 /**
  * 提取章节标题与正文。仅去掉与章名相邻的空行，保留段落和缩进。
  */
-export const readChapters = ({ text, headings }: BookManuscript, plan?: ManuscriptPlan): BookChapter[] =>
-  headings.map((start, index) => {
+export const readChapters = ({ text, headings }: BookManuscript): BookChapter[] =>
+  planManuscript(text, headings).chapters.map(({ start, script }, index) => {
     const section = text.slice(start, headings[index + 1]);
     const end = section.search(/[\r\n]/);
     return {
       start,
       title: chapterTitle(end < 0 ? section : section.slice(0, end)),
-      script: plan?.chapters[index].script ?? (end < 0 ? '' : section.slice(end).replace(/^[\r\n]+|[\r\n]+$/g, '')),
+      script,
     };
   });
 
 /**
  * 以同一份原稿快照完成一次确认。保留中途追加的单集、最近编辑位置和原文件。
  */
-export const confirmChapters = (drama: Drama, approved: number[] = []): Drama | undefined => {
+export const confirmChapters = (drama: Drama): Drama | undefined => {
   const book = drama.manuscript;
   if (!book || book.confirmed || !book.headings.length) return;
-  const chapters = readChapters(book, planManuscript(book.text, book.headings, approved));
+  const chapters = readChapters(book);
   if (chapters.some((chapter) => !chapter.title || !chapter.script.trim())) return;
   const episodes = chapters.map(({ title, script }, index) => ({
     id: crypto.randomUUID(),
@@ -95,6 +109,6 @@ export const confirmChapters = (drama: Drama, approved: number[] = []): Drama | 
     ...drama,
     edited: '刚刚编辑',
     episodes: [...drama.episodes, ...episodes],
-    manuscript: { ...book, confirmed: true, ...(approved.length ? { approved: [...approved] } : {}) },
+    manuscript: { ...book, confirmed: true },
   };
 };

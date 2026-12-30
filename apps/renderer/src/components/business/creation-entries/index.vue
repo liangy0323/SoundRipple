@@ -51,9 +51,11 @@ interface Props {
 const props = defineProps<Props>();
 
 /**
- * 只有作品内的卡片会发起导入。
+ * 工作台负责新建作品，作品内的卡片只发起导入。
  */
 interface Emits {
+  /** 从工作台进入有声剧列表并新建作品。 */
+  create: [];
   /**
    * 为当前作品导入原稿或添加单集。
    */
@@ -74,7 +76,6 @@ const shortcuts = [
     name: '新建有声剧',
     action: '新建作品',
     art: drama,
-    hint: '功能待上线。届时将跳转到「有声剧」并打开「新建作品」弹窗。',
   },
   {
     id: 'clone',
@@ -87,14 +88,14 @@ const shortcuts = [
     name: '试音间',
     action: '开始试音',
     art: audition,
-    hint: '试音间暂未开放，敬请期待。',
   },
 ] as const;
 const entries = computed(() => (props.inDrama ? dramaEntries : shortcuts));
 
 const handleEntry = (entry: (typeof entries.value)[number]): void => {
-  if (entry.id === 'clone') void router.push({ name: 'voice-clone' });
-  else if ('hint' in entry) notice.value = entry.hint;
+  if (entry.id === 'new') emits('create');
+  else if (entry.id === 'clone') void router.push({ name: 'voice-clone' });
+  else if (entry.id === 'audition') notice.value = '试音间暂无开放';
   else emits('choose', entry.id);
 };
 </script>

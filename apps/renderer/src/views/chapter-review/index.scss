@@ -155,7 +155,6 @@
   min-width: 0;
 
   &__head,
-  &__cleanup,
   &__footer,
   &__footer span,
   &__alert {
@@ -198,40 +197,6 @@
     letter-spacing: 0.025em;
     overflow-wrap: anywhere;
     user-select: text;
-  }
-
-  &__cleanup {
-    flex-wrap: wrap;
-    padding-top: 12px;
-    color: var(--text-secondary);
-
-    > svg {
-      color: var(--color-primary);
-    }
-
-    > span {
-      margin-right: auto;
-    }
-  }
-
-  &__skipped {
-    margin-top: 10px;
-    padding: 10px 14px;
-    background: var(--bg-card);
-    border-radius: var(--radius-md);
-    font-size: var(--font-size-md);
-    color: var(--text-secondary);
-
-    summary {
-      cursor: pointer;
-    }
-
-    p {
-      margin: 8px 0 0;
-      line-height: 1.7;
-      overflow-wrap: anywhere;
-      user-select: text;
-    }
   }
 
   &__alert {

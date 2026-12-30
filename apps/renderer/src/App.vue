@@ -19,6 +19,7 @@
     <base-toast v-model="jobs.exportIssue" tone="warning" :duration="5500" />
     <storage-progress v-if="settings.storageProgress" :progress="settings.storageProgress" />
     <work-dialog />
+    <source-transition />
     <base-dialog v-model="jobs.error" title="后台任务操作未完成">
       请检查本地工作区与原稿版本，再重试本次操作。
       <template #footer><base-button @click="jobs.error = false">知道了</base-button></template>
@@ -64,6 +65,7 @@ import AppTitlebar from '@/layouts/components/app-titlebar/index.vue';
 import StartupCheckDialog from '@/components/business/startup-check-dialog/index.vue';
 import WindowControls from '@/components/business/window-controls/index.vue';
 import SoundEmpty from '@/components/business/sound-empty/index.vue';
+import SourceTransition from '@/components/business/source-transition/index.vue';
 import WorkDialog from '@/components/business/work-dialog/index.vue';
 import { useTheme } from '@/composables';
 import { useSettingsStore, useStudioStore, useStudioTasksStore } from '@/stores';

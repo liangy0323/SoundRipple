@@ -648,10 +648,12 @@ export const useStudioStore = defineStore('studio', () => {
     }
   };
 
-  // 复核仅返回候选编号。正文从本机作品库取，用户确认生成前不提交修改。
-  const reviewManuscript = async (question: ManuscriptQuestion): Promise<number[]> => {
-    if (!desktop || saving.value) throw new Error('请稍后重试');
-    return desktop.workspace.reviewManuscript(question);
+  /** 先落盘手工改动，再绑定这次提取的单集版本。 */
+  const reviewManuscript = async (question: Omit<ManuscriptQuestion, 'sourceRev'>): Promise<number[]> => {
+    if (!desktop || saving.value || !(await flush())) throw new Error('请先保存本集原稿');
+    const sourceRev = revisions.get(question.episodeId);
+    if (!sourceRev) throw new Error('未找到本集原稿');
+    return desktop.workspace.reviewManuscript({ ...question, sourceRev });
   };
 
   const reviewContent = async (
@@ -915,6 +917,7 @@ export const useStudioStore = defineStore('studio', () => {
     reviewContent,
     suggestSpeaker,
     reviewManuscript,
+    sourceRevision: (episodeId: string): number => revisions.get(episodeId) ?? 1,
     previewProduction,
     startProduction,
     needsProfile,

@@ -369,7 +369,7 @@ export type WorkspaceCommand =
       episode?: WorkspaceEpisode & { file?: WorkspaceFile };
     }
   | { kind: 'outline'; id: string; previous: readonly number[]; headings: readonly number[] }
-  | { kind: 'confirm'; id: string; headings: readonly number[]; approved?: readonly number[] }
+  | { kind: 'confirm'; id: string; headings: readonly number[] }
   | {
       kind: 'character';
       id: string;
@@ -405,13 +405,12 @@ export type ReviewQuestion = ProductionTarget & {
 };
 
 /**
- * 只指定用户确认的模型、目录和候选批次。原文由工作区从原始导入文件重新定位。
+ * 按作品、单集和版本读取待确认原稿，仅向用户选定的模型请求非正文行号。
  */
 export type ManuscriptQuestion = {
   id: string;
-  headings: readonly number[];
-  offset: number;
-  total: number;
+  episodeId: string;
+  sourceRev: number;
   director: NonNullable<TaskStart['director']>;
 };
 
@@ -464,7 +463,7 @@ export interface WorkspaceAPI {
   /** 只复核用户指定的台词，返回逐句建议。 */
   reviewContent: (question: ReviewQuestion) => Promise<ContentSuggestion[]>;
   /**
-   * 只复核一批疑似杂讯，返回原候选编号，确认生成剧集前不写入。
+   * 提取单集正文，只返回建议排除的原稿行号。
    */
   reviewManuscript: (question: ManuscriptQuestion) => Promise<number[]>;
   /**

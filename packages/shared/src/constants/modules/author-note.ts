@@ -5,7 +5,7 @@ const PROMOTION =
 const DIVIDER = /^[-—_=*＊]{3,}$/u;
 
 /**
- * 返回章末独立附言所在的原始行。单纯谈到更新或书友的短行只参与整本复核。
+ * 返回章末独立附言所在的原始行。用于兼容旧稿和人工略过操作。
  */
 export const inspectAuthorNote = (source: string): { offset: number; line: string; promotion: boolean } | undefined => {
   let text = source.trimEnd();

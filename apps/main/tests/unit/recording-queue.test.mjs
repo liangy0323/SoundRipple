@@ -433,7 +433,7 @@ test('输入被拒后回到编导，只改配音稿，保留原稿、已完成�
   assert.match(before, /第2句/);
   const save = (reviewRev, edit) =>
     saveWorkspace(q.db, q.root, { ...q.target, reviewRev, kind: 'review', edit }, false, undefined, scope, ids).review;
-  const text = before.replace('一盏灯', '一扇窗');
+  const text = '窗亮了。';
   const polish = { action: 'polish', changes: [{ start, text }] };
   assert.throws(() => save(2, { action: 'polish', changes: [{ start, text: ' ' }] }));
   assert.throws(() => save(2, { action: 'polish', changes: [{ start: start + 1, text }] }));

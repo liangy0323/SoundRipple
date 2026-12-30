@@ -12,8 +12,9 @@ import AnalysisSubmit from '@/views/episode-studio/components/studio-desk/analys
 import StudioProgress from '@/views/episode-studio/components/studio-progress/index.vue';
 import RecentCard from '@/views/workbench/components/recent-card/index.vue';
 import { useEpisodeStudio } from '@/views/episode-studio/composables/use-episode-studio';
-import { useSettingsStore, useStudioStore, useStudioTasksStore } from '@/stores';
+import { useSettingsStore, useStudioStore, useStudioTasksStore, useSourceExtractionStore } from '@/stores';
 import {
+  compareLineText,
   contentRisks,
   requestedLines,
   rejectedRange,
@@ -317,6 +318,36 @@ it('旧稿中已手动改派的篇末附言只在校对时提供略过操作，�
   expect(save).toHaveBeenCalledTimes(1);
 });
 
+it('台词对照保留两次修改间的文字、完整表情和纯增删内容', () => {
+  expect(compareLineText('她走过石桥。', '他走过木桥。')).toEqual([
+    { before: '她', after: '他' },
+    { before: '走过', after: '走过' },
+    { before: '石', after: '木' },
+    { before: '桥。', after: '桥。' },
+  ]);
+  expect(compareLineText('早👩‍🎨', '早👩‍🚀').at(-1)).toEqual({ before: '👩‍🎨', after: '👩‍🚀' });
+  expect(compareLineText('来了', '来了！').at(-1)).toEqual({ before: '', after: '！' });
+  expect(compareLineText('快来', '来')[0]).toEqual({ before: '快', after: '' });
+});
+
+it('仅已采纳润色的台词展示原文、修改后内容和恢复原句入口', async () => {
+  const originalText = '他快步走过石桥。';
+  const spokenText = '他缓缓走过石桥。';
+  const lines: ScriptLine[] = [
+    { start: 0, speaker: narrator, originalText, spokenText, text: spokenText },
+    { start: originalText.length, speaker: narrator, text: '天亮了。' },
+  ];
+  const source = originalText + lines[1].text;
+  const html = await renderToString(createSSRApp(LineReview, { modelValue: [], lines, speakers, source }));
+  const visible = html.replace(/<[^>]*>/g, '').replace(/\s/g, '');
+  expect(visible).toContain('已修改1');
+  expect(html).toMatch(/<del[^>]*>快步<\/del>/);
+  expect(html).toMatch(/<ins[^>]*>缓缓<\/ins>/);
+  expect(visible).toContain('原文' + originalText);
+  expect(visible).toContain('修改后' + spokenText);
+  for (const label of ['原文', '修改后', '恢复原句', '天亮了。']) expect(visible.split(label)).toHaveLength(2);
+});
+
 it('台词校对可单句或批量删除，保留原稿和相同台词的其他位置，禁止删光并允许撤销', async () => {
   const pinia = createPinia();
   useStudioStore(pinia);
@@ -403,13 +434,7 @@ it('已识别说话人的心声仍计入重点核对，能保留原判或把引�
   expect(formatScript(getScriptRows(split, speakers))).toBe('旁白：心想，\n林远（心声）：怎么回事？');
 });
 
-it('未配置模型只能前往设置，确认前展示目标、发送范围和两次请求的费用提示', async () => {
-  const pinia = createPinia();
-  const settings = useSettingsStore(pinia);
-  const render = (again = false) => renderToString(createSSRApp(AnalysisSubmit, { disabled: false, again }).use(pinia));
-  const empty = await render();
-  expect(empty).toContain('管理模型');
-  expect(empty).not.toContain('确认并分析原稿');
+const configureTextModel = (settings: ReturnType<typeof useSettingsStore>): void => {
   settings.snapshot.activeModelId = 'model';
   settings.snapshot.models = [
     {
@@ -427,6 +452,92 @@ it('未配置模型只能前往设置，确认前展示目标、发送范围和�
       capability: { levels: [], defaultLevel: null },
     },
   ];
+};
+
+it('进入单集前只提取本集一次，重复进入复用建议，确认后不再发送', async () => {
+  const pinia = createPinia();
+  const studio = useStudioStore(pinia);
+  const settings = useSettingsStore(pinia);
+  studio.isDesktop = true;
+  const episode = { ...drama.episodes[0], script: '广告\n剧情。' };
+  studio.dramas = [{ ...drama, episodes: [episode] }];
+  const extraction = useSourceExtractionStore(pinia);
+  const session = studio.getSession(drama.id, episode.id);
+  let resolveReview!: (indices: number[]) => void;
+  const result = new Promise<number[]>((resolve) => {
+    resolveReview = resolve;
+  });
+  const review = rs.spyOn(studio, 'reviewManuscript').mockReturnValue(result);
+  const prepare = () => extraction.prepare(drama.id, episode.id);
+  await prepare();
+  expect(review).not.toHaveBeenCalled();
+  configureTextModel(settings);
+
+  session.stage = 'review';
+  await prepare();
+  expect(review).not.toHaveBeenCalled();
+  session.stage = 'source';
+  const first = prepare();
+  const second = prepare();
+  expect(session.extraction).toBe('pending');
+  expect(review).toHaveBeenCalledTimes(1);
+  expect(review.mock.calls[0][0]).toEqual({
+    id: drama.id,
+    episodeId: episode.id,
+    director: { modelId: 'model', baseUrl: 'https://text.example/v1', model: 'example-text' },
+  });
+  resolveReview([0]);
+  await Promise.all([first, second]);
+  expect(session.extraction).toEqual([0]);
+  await prepare();
+  expect(episode.script).toBe('广告\n剧情。');
+  expect(session.stage).toBe('source');
+  extraction.confirm(drama.id, episode.id);
+  await prepare();
+  expect(session.extraction).toBe('confirmed');
+  expect(review).toHaveBeenCalledTimes(1);
+});
+
+it('提取失败保留原稿不重发，主动重试期间改稿会丢弃旧建议', async () => {
+  const pinia = createPinia();
+  const studio = useStudioStore(pinia);
+  const settings = useSettingsStore(pinia);
+  configureTextModel(settings);
+
+  studio.isDesktop = true;
+  const episode = { ...drama.episodes[0], script: '广告\n剧情。' };
+  studio.dramas = [{ ...drama, episodes: [episode] }];
+  const extraction = useSourceExtractionStore(pinia);
+  const session = studio.getSession(drama.id, episode.id);
+  let resolveReview!: (indices: number[]) => void;
+  const result = new Promise<number[]>((resolve) => {
+    resolveReview = resolve;
+  });
+  const review = rs
+    .spyOn(studio, 'reviewManuscript')
+    .mockRejectedValueOnce(new Error('timeout'))
+    .mockReturnValueOnce(result);
+  await extraction.prepare(drama.id, episode.id);
+  await extraction.prepare(drama.id, episode.id);
+  expect(review).toHaveBeenCalledTimes(1);
+  expect(session.extraction).toBe('failed');
+  expect(episode.script).toBe('广告\n剧情。');
+  const pending = extraction.prepare(drama.id, episode.id, true);
+  studio.dramas = [{ ...drama, episodes: [{ ...episode, script: '新稿' }] }];
+  resolveReview([0]);
+  await pending;
+  expect(session.extraction).toBe('confirmed');
+  expect(review).toHaveBeenCalledTimes(2);
+});
+
+it('未配置模型只能前往设置，确认前展示目标、发送范围和两次请求的费用提示', async () => {
+  const pinia = createPinia();
+  const settings = useSettingsStore(pinia);
+  const render = (again = false) => renderToString(createSSRApp(AnalysisSubmit, { disabled: false, again }).use(pinia));
+  const empty = await render();
+  expect(empty).toContain('管理模型');
+  expect(empty).not.toContain('确认并分析原稿');
+  configureTextModel(settings);
   const ready = await render();
   for (const item of [
     'example-text',

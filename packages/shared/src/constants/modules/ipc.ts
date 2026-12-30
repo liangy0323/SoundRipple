@@ -93,7 +93,7 @@ export const IPC_CHANNELS = {
   /** 请求选区内容建议。 */
   WORKSPACE_REVIEW_CONTENT: 'workspace:review-content',
   /**
-   * 复核整本导入的疑似站点杂讯及作者附言。
+   * 按版本复核单集原稿中的非正文行。
    */
   WORKSPACE_REVIEW_MANUSCRIPT: 'workspace:review-manuscript',
   /**

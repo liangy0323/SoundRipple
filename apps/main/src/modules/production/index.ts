@@ -56,7 +56,8 @@ const formatLine = (text: string, label: string, line: number) => {
  */
 export const compileProduction = (
   lines: readonly ProductionLine[],
-  cast: readonly ProductionVoice[]
+  cast: readonly ProductionVoice[],
+  fixedEnds: ReadonlySet<number> = new Set()
 ): Array<Omit<ProductionSegment, 'action'> & { text: string; references: string[] }> => {
   if (!lines.length) throw new ProductionError(1, '未找到台词，请重新核对剧本。');
   const roles = new Map(cast.map((role, order) => [role.id, { ...role, order }]));
@@ -91,7 +92,7 @@ export const compileProduction = (
     let speech = 0;
     let end = start;
     let pause = start;
-    while (end < rows.length) {
+    while (end < rows.length && (end === start || !fixedEnds.has(end))) {
       const { role, body, units, characters: size } = rows[end];
       if (!sources.has(role.reference) && sources.size === LIMITS.references) break;
       // 编号均为一位。映射后的逗号或句号占一字，正文前换行也纳入完整文本长度。
@@ -109,7 +110,7 @@ export const compileProduction = (
       if (!continuesThought && /[。！.!…][”’」』）]*$/u.test(body.trimEnd())) pause = end;
     }
     if (end === start) throw new ProductionError(start + 1, TOO_LONG);
-    if (end < rows.length && pause > start) end = pause;
+    if (!fixedEnds.has(end) && end < rows.length && pause > start) end = pause;
 
     const part = rows.slice(start, end);
     const speakers = [...new Set(part.map(({ role }) => role))].sort((a, b) => a.order - b.order);

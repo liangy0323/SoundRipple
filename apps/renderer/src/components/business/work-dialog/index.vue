@@ -62,7 +62,13 @@
     </div>
     <template #footer>
       <span v-if="mode !== 'new'" class="work-dialog__note">
-        <base-icon icon="Info" :size="14" />{{ local ? '原稿保存在本机' : '原稿仅在本次会话中保留' }}
+        <base-icon icon="Info" :size="14" />{{
+          !local
+            ? '原稿仅在本次会话中保留'
+            : mode === 'single' && settings.isLlmReady
+              ? '将发送本集给 AI 提取正文，可能计费'
+              : '原稿保存在本机'
+        }}
       </span>
       <base-button @click="isOpen = false">取消</base-button>
       <base-button variant="primary" :disabled="!canSave || studio.saving" @click="handleSave">{{
@@ -77,11 +83,12 @@ import ImageUpload from '@/components/business/image-upload/index.vue';
 import NovelCover from '@/components/business/novel-cover/index.vue';
 import ManuscriptUpload from './manuscript-upload/index.vue';
 import { COVER_PRESETS } from '@/constants';
-import { useStudioStore } from '@/stores';
+import { useStudioStore, useSettingsStore } from '@/stores';
 import type { BookManuscript, CoverPreset, Drama } from '@/types';
 
 const router = useRouter();
 const studio = useStudioStore();
+const settings = useSettingsStore();
 const { isWorkOpen: isOpen, mode, editing: drama } = storeToRefs(studio);
 const { updateDrama } = studio;
 

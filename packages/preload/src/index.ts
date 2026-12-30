@@ -72,7 +72,8 @@ const bridge: IpcBridge = {
     invalidBindings: (id) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_INVALID_BINDINGS, id),
     reviewContent: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_REVIEW_CONTENT, question),
     suggestSpeaker: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SUGGEST_SPEAKER, question),
-    reviewManuscript: (question) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_REVIEW_MANUSCRIPT, question),
+    reviewManuscript: ({ id, episodeId, sourceRev, director }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_REVIEW_MANUSCRIPT, { id, episodeId, sourceRev, director }),
     previewProduction: (target) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_PREVIEW_PRODUCTION, target),
     load: (samples) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_LOAD, samples),
     save: (command) => ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE_SAVE, command),

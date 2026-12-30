@@ -142,7 +142,7 @@ export const isWorkspaceCommand = (input: unknown): input is WorkspaceCommand =>
     case 'outline':
       return offsets(input.previous) && offsets(input.headings);
     case 'confirm':
-      return offsets(input.headings) && (input.approved === undefined || offsets(input.approved));
+      return offsets(input.headings) && !('approved' in input);
     case 'source':
       return key(input.episodeId) && text(input.script);
     case 'touch':

@@ -130,6 +130,8 @@ export interface StudioSpeaker {
  * 与本集绑定的会话内容。
  */
 export interface EpisodeSession {
+  /** 本集正文提取状态，建议仅包含原稿行号。 */
+  extraction?: 'pending' | 'failed' | 'confirmed' | readonly number[];
   /**
    * 仅引用本集当前稿已发布的成片，清除任务列表不影响回听。
    */

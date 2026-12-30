@@ -23,9 +23,8 @@ const reviewQuestion = productionTarget.extend({
 });
 const manuscriptQuestion = z.strictObject({
   id: identifier,
-  headings: z.array(z.number().int().nonnegative()).min(1),
-  offset: z.number().int().nonnegative(),
-  total: z.number().int().positive(),
+  episodeId: identifier,
+  sourceRev: z.number().int().positive(),
   director: reviewQuestion.shape.director,
 });
 const recordingStart = z.strictObject({

@@ -132,7 +132,7 @@ export const appendScriptBlock = (db: DatabaseSync, task: StudioTask, result: Di
   }
   db.prepare('UPDATE scripts SET completed_at=? WHERE task_id=?').run(now, task.id);
   db.prepare('UPDATE episodes SET preparation_json=? WHERE id=? AND source_rev=?').run(
-    JSON.stringify({ scriptRev: revision }),
+    JSON.stringify({ scriptRev: revision, keepFullSource: true }),
     task.episodeId,
     task.sourceRev
   );
@@ -145,7 +145,7 @@ export const appendScriptBlock = (db: DatabaseSync, task: StudioTask, result: Di
 export const scriptLines = (
   db: DatabaseSync,
   episodeId: string,
-  prepared: { lines?: LineRange[]; scriptRev?: number; links?: [string, string][] }
+  prepared: { keepFullSource?: boolean; lines?: LineRange[]; scriptRev?: number; links?: [string, string][] }
 ): LineRange[] => {
   if (prepared.lines) return prepared.lines;
   if (!prepared.scriptRev) throw new Error('剧本版本缺失');
@@ -174,6 +174,8 @@ export const scriptLines = (
     const speaker = line.candidate && links.get(line.candidate);
     return speaker ? linkedLine(line, speaker) : line;
   });
+  // 新稿严格沿用用户在原稿确认页保留的行。
+  if (prepared.keepFullSource) return lines;
   // 旧稿可能把同一段附言拆成便条、作者对白和分隔线。只调整尚未校对的读取结果，
   // 不修改原始分析行，不覆盖已保存的人工校对快照。
   return omitAuthorNote(String(rows[0].source), lines);

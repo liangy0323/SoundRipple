@@ -32,6 +32,15 @@
           {{ studio.saving ? '正在保存…' : session.reviewRev ? '已保存到本地' : '' }}
         </small>
         <div class="studio-editor__tools">
+          <source-extract
+            v-if="local && stage === 'source'"
+            :key="props.episode.id"
+            :drama-id="props.drama.id"
+            :episode-id="props.episode.id"
+            :source="props.episode.script ?? ''"
+            :disabled="blocked || busy !== undefined"
+            @apply="handleScript"
+          />
           <template v-if="stage !== 'source'">
             <base-button
               v-if="stage !== 'cast' && stage !== 'done'"
@@ -118,6 +127,11 @@
         :lines="session.lines"
         :speakers="speakers"
         @assign="handleAssign"
+        @edit="
+          (start, text) =>
+            studio.saveReview(props.drama.id, props.episode.id, { action: 'polish', changes: [{ start, text }] })
+        "
+        :editable="local"
         @restore="studio.saveReview(props.drama.id, props.episode.id, { action: 'restore', start: $event })"
         @split="handleSplit"
         @delete="handleDelete"
@@ -132,7 +146,10 @@
         />
       </div>
       <footer v-if="local && stage === 'source'" class="studio-editor__footer">
-        <analysis-submit :disabled="blocked || busy !== undefined" @confirm="handleAnalyze" />
+        <analysis-submit
+          :disabled="blocked || busy !== undefined || session.extraction === 'pending'"
+          @confirm="handleAnalyze"
+        />
       </footer>
       <footer v-else-if="session.reviewError" class="studio-editor__footer">
         <span role="alert" class="studio-editor__status studio-editor__status--warning"
@@ -312,6 +329,7 @@
 <script setup lang="ts">
 import EpisodePlayer from '@/components/business/episode-player/index.vue';
 import StudioProgress from '../studio-progress/index.vue';
+import SourceExtract from './source-extract.vue';
 import AnalysisSubmit from './analysis-submit.vue';
 import ScriptReader from './script-reader.vue';
 import NovelCover from '@/components/business/novel-cover/index.vue';

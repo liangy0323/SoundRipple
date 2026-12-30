@@ -1,6 +1,13 @@
 .page-drama-workspace {
   container-type: inline-size;
 
+  &__extraction {
+    padding: 0 var(--page-inset) 10px;
+    color: var(--text-secondary);
+    font-size: var(--font-size-sm);
+    overflow-wrap: anywhere;
+  }
+
   &__panel {
     display: flex;
     flex-direction: column;

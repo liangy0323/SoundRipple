@@ -35,11 +35,38 @@ const prepare = (
     previous && ['paused', 'failed', 'blocked'].includes(String(previous.status)) ? String(previous.id) : undefined;
   const { lines, cast } = readProductionInput(db, target, scope, systemIds, taskId);
   const roles = new Map(cast.map((role) => [role.id, role.version]));
-  const parts: RecordingPart[] = compileProduction(lines, cast).map((part, index) => {
-    const versions = Object.keys(part.slots).map((id) => [id, roles.get(id)]);
-    const key = digest([target.episodeId, index, scope, output, part.text, part.references, part.slots, versions]);
-    return { ...part, key, ...recordingSource(db, root, key) };
-  });
+  // 后文缩短时，避免重新装段把已录完的前文合入新请求。只锁定连续且输入完全一致的前缀。
+  const completed = previous
+    ? db
+        .prepare(
+          'SELECT first_line,last_line,input_key FROM segments WHERE task_id=? AND asset_id IS NOT NULL ORDER BY step_no'
+        )
+        .all(previous.id)
+    : [];
+  const fixed = new Set<number>();
+  let next = 1;
+  for (const row of completed) {
+    if (row.first_line !== next || Number(row.last_line) > lines.length) break;
+    fixed.add(Number(row.last_line));
+    next = Number(row.last_line) + 1;
+  }
+  const build = (): RecordingPart[] =>
+    compileProduction(lines, cast, fixed).map((part, index) => {
+      const versions = Object.keys(part.slots).map((id) => [id, roles.get(id)]);
+      const key = digest([target.episodeId, index, scope, output, part.text, part.references, part.slots, versions]);
+      return { ...part, key, ...recordingSource(db, root, key) };
+    });
+  let parts = build();
+  let index = 0;
+  for (const end of fixed) {
+    const part = parts[index];
+    if (part?.end !== end || part.key !== completed[index].input_key || part.action !== 'reuse') {
+      for (const boundary of fixed) if (boundary >= end) fixed.delete(boundary);
+      parts = build();
+      break;
+    }
+    index++;
+  }
   const risks = parts.flatMap(({ risk }, index) => (risk ? ['第' + (index + 1) + '段' + risk] : []));
   const warning = risks.length ? risks.join('，') + '。请先在方舟核对用量，重新录制可能重复计费。' : undefined;
   const revisions = [target.id, target.episodeId, target.sourceRev, target.scriptRev, target.reviewRev];

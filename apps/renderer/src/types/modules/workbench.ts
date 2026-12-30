@@ -1,5 +1,4 @@
 import type { ComputedRef, Ref } from 'vue';
-import type { ManuscriptPlan } from '@soundripple/shared';
 import type { COVER_PRESETS } from '@/constants';
 
 /**
@@ -121,10 +120,6 @@ export interface Drama {
  */
 export interface BookManuscript {
   /**
-   * 仅确认生成时传递去重后的杂讯编号，不更改原始书稿。
-   */
-  approved?: number[];
-  /**
    * 导入时选择的本地文件。
    */
   file: File;
@@ -174,18 +169,10 @@ interface ChapterPreview extends BookChapter {
  * 章节确认和生成后的只读回看共用同一份目录。
  */
 export interface ChapterReviewState {
-  /**
-   * 本次预览中明确略过的候选编号。
-   */
-  approved: Ref<number[]>;
-  /**
-   * 根据当前目录和已批准的候选计算出的正文。
-   */
-  plan: ComputedRef<ManuscriptPlan | undefined>;
-  /**
-   * 当前章预览中略过的非空原文行。
-   */
-  skipped: ComputedRef<string[]>;
+  /** 可以从原稿补全的章节位置。 */
+  missing: ComputedRef<number[]>;
+  /** 保留已有标记，补上漏识别的标题。 */
+  handleComplete: () => Promise<void>;
   /**
    * 按路由定位的作品。
    */

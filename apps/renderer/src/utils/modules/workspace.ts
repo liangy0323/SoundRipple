@@ -47,7 +47,7 @@ export const dramaCommand = async (item: Drama, before?: Drama, file?: File): Pr
     if (manuscript && before.manuscript && manuscript !== before.manuscript) {
       const { headings } = manuscript;
       return manuscript.confirmed
-        ? { kind: 'confirm', id, headings, ...(manuscript.approved ? { approved: [...manuscript.approved] } : {}) }
+        ? { kind: 'confirm', id, headings }
         : { kind: 'outline', id, headings, previous: before.manuscript.headings };
     }
     if (narratorVoiceId && narratorVoiceId !== before.narratorVoiceId)

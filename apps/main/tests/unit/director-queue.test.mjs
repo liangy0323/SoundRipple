@@ -132,7 +132,7 @@ const dialogue = '“谁呀？”\n心想，还是走吧。\n“再见。”\n�
 
 const postscript = '正文。\r\n（ps：某作者的新书开了！求推荐求收藏！）\r\n------------';
 
-test('编导 · 两轮请求均不发送章末作者附言和分隔线，仍覆盖完整原稿', async (t) => {
+test('编导 · 两轮请求均保留用户确认的篇末附言和分隔线', async (t) => {
   const q = setup(t);
   const task = q.create(postscript);
   q.start(task);
@@ -141,21 +141,17 @@ test('编导 · 两轮请求均不发送章末作者附言和分隔线，仍覆�
   let rounds = 0;
   const result = await analyzeBlock(call.input, async ({ user }) => {
     rounds++;
-    assert.deepEqual(JSON.parse(user).source, [[1, '正文。\r\n']]);
-    assert.doesNotMatch(user, /ps：|某作者|求收藏|---/);
-    return JSON.stringify({ lines: [[1, 1, 'narration', '旁白']] });
+    const { source } = JSON.parse(user);
+    assert.equal(source.map(([, text]) => text).join(''), postscript);
+    return JSON.stringify({ lines: source.map(([i]) => [i, i, 'narration', '旁白']) });
   });
   assert.equal(rounds, 2);
   assert.equal(result.end, postscript.length);
-  assert.deepEqual(result.lines.at(-1).excluded.at(-1), {
-    reason: 'author-note',
-    start: postscript.indexOf('（'),
-    end: postscript.length,
-  });
+  assert.ok(result.lines.every((line) => !line.excluded?.some((x) => x.reason === 'author-note')));
   call.resolve(result);
   await setImmediate();
   assert.equal(q.task(task).status, 'done');
-  assert.equal(q.request('result', task).length, 1);
+  assert.equal(q.request('result', task).length, result.lines.length);
   assert.equal(q.reopen().dramas[0].episodes[0].script, postscript);
 });
 
@@ -175,6 +171,10 @@ const legacyPostscript = async (t) => {
   q.calls[0].resolve({ end: postscript.length, lines });
   await setImmediate();
   assert.equal(q.task(task).status, 'done');
+  // 模拟旧版已完成但尚未人工校对的剧本。
+  q.db
+    .prepare("UPDATE episodes SET preparation_json=json_remove(preparation_json,'$.keepFullSource') WHERE id=?")
+    .run(task.episodeId);
   const target = { id: q.id, episodeId: task.episodeId, sourceRev: 1, scriptRev: 1 };
   const edit = (reviewRev, edit) => q.save({ ...target, kind: 'review', reviewRev, edit }, undefined, [voice.id]);
   const read = (reviewRev) => readProductionInput(q.db, { ...target, reviewRev }, '', [voice.id]).lines;

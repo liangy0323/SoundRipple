@@ -94,24 +94,34 @@ it('确认页按作品标识展示，确认后只能回看，丢失作品时可�
   expect(await renderPage(path)).toContain('找不到这份原稿');
 });
 
-it('清洗预览可查看本章略过的原文行，确认后仍能回看未经清洗的原稿', async () => {
-  const path = '/drama/sample/chapters';
-  const item = drama(manuscript('第一章 归途\n【奇书网】\n　天亮了。\nwww.example.com'));
-  const preview = await renderPage(path, [item]);
-  expect(preview).toContain('清洗预览 · 全书已略过 1 行');
-  expect(preview).toContain('查看本章略过的 1 行');
-  expect(preview).toContain('复核疑似杂讯 · 1 条');
-  expect(preview).toMatch(/class="chapter-reader__text"[^>]*>\u3000天亮了。\nwww\.example\.com<\/div>/u);
-  const locked = await renderPage(path, [confirmChapters(item, [0])!]);
-  expect(locked).toMatch(/class="chapter-reader__text"[^>]*>【奇书网】\n\u3000天亮了。\nwww\.example\.com<\/div>/u);
-  expect(locked).not.toMatch(/清洗预览|复核疑似杂讯|查看本章略过/);
+it('带卷名、标题标点及分隔线后的错字章号按原始位置分章', () => {
+  expect(detectHeadings('第一章\n正文\n------------\n他紧张：“等等！”')).toEqual([0]);
+  const titles = [
+    '第一章：你是谁？',
+    '剑中仙 第三千零四十章：再见！',
+    '剑中仙 五百三十三章：归来！',
+    '剑中仙 第一千五百六十八：来战！',
+    '剑中仙 帝六百七十三章：月',
+    '剑中仙 第两千一百二十一张：桥',
+    '剑中仙 第凉气七百二十三章：夜',
+    '番外篇：终！',
+  ];
+  const book = manuscript(
+    titles.map((title) => '------------\r\n\r\n' + title + '\r\n第一章的故事结束了。').join('\r\n')
+  );
+  const parts = readChapters(book);
+  expect(parts.map((c) => c.title)).toEqual(titles);
+  expect(parts.every((c) => c.script === '第一章的故事结束了。')).toBe(true);
 });
 
-it('勾选全书候选后只展示当前章略过的行，生成内容与预览一致且只提交候选编号', async () => {
+it('旧目录可手动补全，完整保留正文和已有标记，确认后锁定', async () => {
   const text =
-    '第一章\r\n【奇书网】\r\n　灯亮了。\r\nwww.example.com\r\n  夜读书屋 敬请关注\r\n第二章\r\n夜读书屋 敬请关注\r\n雨停了。';
-  const book = manuscript(text);
+    '第一章\r\n【奇书网】\r\n　灯亮了。\r\n手工标题\r\n  夜读书屋 敬请关注\r\n剑中仙 第二章：走！\r\n夜读书屋 敬请关注\r\n雨停了。';
+  const book = { ...manuscript(text), headings: [0, text.indexOf('手工标题')] };
   const item = drama(book);
+  const preview = await renderPage('/drama/sample/chapters', [item]);
+  expect(preview).toContain('补全目录');
+  expect(preview).not.toMatch(/清洗预览|复核疑似杂讯/);
   const pinia = createPinia();
   const router = createAppRouter();
   const app = createSSRApp({}).use(pinia).use(router);
@@ -119,28 +129,25 @@ it('勾选全书候选后只展示当前章略过的行，生成内容与预览�
   studio.dramas = [item];
   await router.push('/drama/sample/chapters');
   const review = app.runWithContext(useChapterReview);
-  expect(review.plan.value?.candidates).toEqual(['www.example.com', '夜读书屋 敬请关注']);
-  expect(review.skipped.value).toEqual(['【奇书网】']);
-  review.approved.value = [1];
-  expect(review.skipped.value).toEqual(['【奇书网】', '  夜读书屋 敬请关注']);
-  expect(review.preview.value?.script).toBe('　灯亮了。\r\nwww.example.com');
-  review.handleSelect(book.headings[1]);
-  expect(review.skipped.value).toEqual(['夜读书屋 敬请关注']);
-  expect(review.preview.value?.script).toBe('雨停了。');
+  expect(review.missing.value).toEqual([text.indexOf('剑中仙')]);
+  await review.handleComplete();
+  expect(review.missing.value).toEqual([]);
+  expect(review.preview.value?.script).toBe('【奇书网】\r\n　灯亮了。');
+  expect(review.chapters.value[1].title).toBe('手工标题');
+  expect(review.chapters.value[2].script).toContain('敬请关注');
+  const before = studio.dramas[0];
   const scripts = review.chapters.value.map((chapter) => chapter.script);
   review.fullText.value = true;
   expect(review.preview.value).toBeUndefined();
-  expect(review.skipped.value).toEqual([]);
   expect(review.book.value?.text).toBe(text);
   await review.handleConfirm();
   const confirmed = studio.dramas[0];
   expect(confirmed.episodes.map((episode) => episode.script)).toEqual(scripts);
   expect(confirmed.manuscript?.text).toBe(text);
-  expect(await dramaCommand(confirmed, item)).toEqual({
+  expect(await dramaCommand(confirmed, before)).toEqual({
     kind: 'confirm',
     id: item.id,
-    headings: book.headings,
-    approved: [1],
+    headings: confirmed.manuscript?.headings,
   });
 });
 

@@ -35,7 +35,7 @@ const runInWorker = <T extends DirectorResult | string | number[] | ContentSugge
 
     const abort = (): void => finish('DIRECTOR_INTERRUPTED');
     // 分析和复核并行，按一次请求的时限另留进程启动和本地校验时间。
-    const timeout = setTimeout(() => finish('DIRECTOR_TIMEOUT'), job.kind === 'cleanup' ? 30_000 : 330_000);
+    const timeout = setTimeout(() => finish('DIRECTOR_TIMEOUT'), 330_000);
     signal.addEventListener('abort', abort, { once: true });
     child.once('exit', abort);
     child.once('error', abort);
@@ -76,7 +76,7 @@ export const runContentReview = (
 ): Promise<ContentSuggestion[]> => runInWorker({ kind: 'content', input }, config, signal);
 
 /**
- * 一批杂讯候选仅发一次。缺失或异常时不提供自动删除建议。
+ * 一次只发送用户确认的单集原稿，模型仅建议排除行号。
  */
 export const runCleanup = (input: string[], config: ChatConnection, signal: AbortSignal): Promise<number[]> =>
   runInWorker({ kind: 'cleanup', input }, config, signal);

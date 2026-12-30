@@ -1,10 +1,5 @@
 import type { LineRange } from '../../types';
 
-/**
- * 每个文本请求只复核少量已去重的短行。章节确认页按同一上限展示请求次数。
- */
-export const MANUSCRIPT_BATCH = 40;
-
 /** 润色只替换一句朗读文本，禁止空白、换行和音频引用标记。 */
 export const validSpokenText = (text: unknown): text is string =>
   typeof text === 'string' &&

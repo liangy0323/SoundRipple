@@ -226,12 +226,11 @@ export class WorkspaceManager {
   }
 
   /**
-   * 批内编号换算为本书候选编号。复核只影响预览，生成剧集时再按本机原稿计算。
+   * 仅返回当前单集的建议排除行号，用户确认后才更新原稿。
    */
   async reviewManuscript(question: ManuscriptQuestion): Promise<number[]> {
     const { runCleanup } = await import('@/agent');
-    const removed = await this.askForReview<string[], number[]>('manuscriptInput', question, runCleanup);
-    return removed.map((index) => question.offset + index);
+    return this.askForReview<string[], number[]>('manuscriptInput', question, runCleanup);
   }
 
   async request(kind: 'load' | 'save' | 'tasks' | 'bindings' | 'production', data: unknown): Promise<unknown> {

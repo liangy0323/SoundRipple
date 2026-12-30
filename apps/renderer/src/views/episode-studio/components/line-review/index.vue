@@ -84,7 +84,8 @@
                 class="line-review__kind"
                 >{{ lineKinds[line.kind] }}</small
               >
-              {{ line.text }}
+              <line-comparison v-if="line.originalText" :original="line.originalText" :spoken="line.text" />
+              <template v-else>{{ line.text }}</template>
             </button>
             <div class="line-review__actions">
               <base-button
@@ -105,12 +106,25 @@
                 @click="handleContext(line)"
               />
               <base-button
+                v-if="props.editable"
+                variant="icon"
+                size="sm"
+                icon="TextPen"
+                :aria-label="'编辑第' + number + '句台词'"
+                title="编辑台词"
+                @click="handleEdit(line)"
+              />
+              <base-button v-if="line.spokenText" variant="ghost" size="sm" @click="emits('restore', line.start)">
+                恢复原句
+              </base-button>
+              <base-button
+                v-else
                 variant="icon"
                 icon="Scissors"
                 size="sm"
                 aria-label="拆开台词"
                 title="拆开台词"
-                :disabled="!!line.spokenText || line.text.length < 2"
+                :disabled="line.text.length < 2"
                 @click="handleSplit(line)"
               />
               <base-button
@@ -127,10 +141,6 @@
             </div>
             <div v-if="risks.length" class="line-review__issue" title="本地提示，仅供结合上下文复核">
               <base-icon icon="TriangleAlert" :size="15" />疑似风险 · {{ risks.join('、') }}
-            </div>
-            <div v-if="line.spokenText" class="line-review__issue">
-              已润色 · 仅配音稿
-              <base-button size="sm" @click="emits('restore', line.start)">恢复原句</base-button>
             </div>
             <div v-if="issue" class="line-review__issue">
               <base-icon icon="TriangleAlert" :size="15" />{{ issue }}
@@ -162,6 +172,22 @@
         </component>
       </div>
     </base-scrollbar>
+    <base-dialog v-model="editing" title="编辑台词" class="line-review__dialog">
+      <div v-if="editingLine" class="line-review__split">
+        <div class="line-review__excerpt">
+          <small>原文</small>
+          <div>{{ editingLine.originalText ?? editingLine.text }}</div>
+        </div>
+        <label for="line-draft">修改后</label>
+        <textarea id="line-draft" v-model="draft" rows="5" class="line-review__draft" maxlength="2000" />
+        <small v-if="!validSpokenText(draft.trim())" role="alert">请填写一句台词，不含换行或音频引用标记。</small>
+        <small v-else>仅修改朗读内容。保存后需要重新确认台词。</small>
+      </div>
+      <template #footer>
+        <base-button @click="editing = false">取消</base-button>
+        <base-button variant="primary" :disabled="!canEdit" @click="handleSave">保存修改</base-button>
+      </template>
+    </base-dialog>
     <base-dialog v-model="deleting" title="删除台词">
       这些台词将从校对稿中删除，不再录制。原稿保留，可撤销上一步。
       <div v-for="{ line, number } in pendingDelete" :key="line.start" class="line-review__excerpt">
@@ -222,7 +248,8 @@
 </template>
 
 <script setup lang="ts">
-import { canSplitLine } from '@soundripple/shared';
+import { canSplitLine, validSpokenText } from '@soundripple/shared';
+import LineComparison from './line-comparison.vue';
 import { contentRisks, lineKinds } from '@/utils';
 import type { ScriptLine, StudioSpeaker } from '@/types';
 
@@ -248,6 +275,8 @@ interface Props {
    * 已确认的清单须重新进入校对后才能删除。
    */
   hideDelete?: boolean;
+  /** 桌面自建作品可手动修改朗读文本。 */
+  editable?: boolean;
 }
 const props = defineProps<Props>();
 
@@ -257,6 +286,8 @@ const props = defineProps<Props>();
 interface Emits {
   /** 清除当前配音改稿，原文位置不变。 */
   restore: [start: number];
+  /** 只替换朗读文本，保留对应的原稿位置。 */
+  edit: [start: number, text: string];
   /**
    * 逐句或批量更换说话人。
    */
@@ -272,6 +303,26 @@ interface Emits {
 }
 
 const emits = defineEmits<Emits>();
+const editing = ref(false);
+const editingLine = shallowRef<ScriptLine>();
+const draft = ref('');
+const canEdit = computed(
+  () =>
+    editingLine.value &&
+    props.lines.includes(editingLine.value) &&
+    draft.value.trim() !== editingLine.value.text &&
+    validSpokenText(draft.value.trim())
+);
+const handleEdit = (line: ScriptLine): void => {
+  editingLine.value = line;
+  draft.value = line.text;
+  editing.value = true;
+};
+const handleSave = (): void => {
+  if (!canEdit.value || !editingLine.value) return;
+  emits('edit', editingLine.value.start, draft.value.trim());
+  editing.value = false;
+};
 const body = useTemplateRef<HTMLDivElement>('body');
 const headPreview = useTemplateRef<HTMLParagraphElement>('headPreview');
 const target = shallowRef<ScriptLine>();
@@ -292,6 +343,7 @@ const rows = computed(() =>
   }))
 );
 const risky = computed(() => rows.value.filter((row) => row.risks.length));
+const modified = computed(() => rows.value.filter(({ line }) => line.originalText));
 const issues = computed(() => rows.value.filter(({ issue }) => issue));
 const context = ref<number | undefined>(issues.value[0]?.line.start);
 const mode = ref(issues.value.length ? 'issues' : 'all');
@@ -300,12 +352,14 @@ const modes = computed(() => [
   { value: 'all', label: '全部台词' },
   { value: 'roles', label: '按角色看' },
   ...(risky.value.length ? [{ value: 'risk', label: '疑似风险 ' + risky.value.length }] : []),
+  ...(modified.value.length ? [{ value: 'modified', label: '已修改 ' + modified.value.length }] : []),
 ]);
 const options = computed(() => props.speakers.map(({ id, name }) => ({ value: id, label: name })));
-watch(risky, (rows) => {
-  if (!rows.length && mode.value === 'risk') mode.value = 'all';
+watch(modes, (items) => {
+  if (!items.some((item) => item.value === mode.value)) mode.value = 'all';
 });
 const groups = computed(() => {
+  if (mode.value === 'modified') return [{ key: 'modified', name: '', rows: modified.value }];
   if (mode.value === 'risk') return [{ key: 'risk', name: '', rows: risky.value }];
   if (mode.value !== 'roles')
     return [{ key: mode.value, name: '', rows: mode.value === 'issues' ? issues.value : rows.value }];
@@ -337,9 +391,10 @@ const handleContext = (line: ScriptLine): void => {
 
 const handleLocate = async (start: number): Promise<void> => {
   mode.value = 'all';
-  context.value = start;
+  // 已采用的台词自带原句，定位后无需再展开一份原稿上下文。
+  context.value = modified.value.some(({ line }) => line.start === start) ? undefined : start;
   await nextTick();
-  if (mode.value !== 'all' || context.value !== start) return;
+  if (mode.value !== 'all') return;
   const text = body.value?.querySelector<HTMLButtonElement>('[data-start="' + start + '"] .line-review__text');
   text?.focus({ preventScroll: true });
   text?.scrollIntoView({ block: 'center' });
