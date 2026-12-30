@@ -191,9 +191,23 @@
     font-size: var(--font-size-md);
     color: var(--text-secondary);
   }
+  &__menu {
+    display: grid;
+    gap: 4px;
+    button {
+      justify-content: flex-start;
+    }
+  }
+  &__delete {
+    color: var(--status-danger);
+    &:enabled:hover {
+      background: var(--color-danger-soft);
+      color: var(--status-danger);
+    }
+  }
   &__more {
     position: absolute;
-    right: 10px;
+    right: 12px;
     top: 12px;
   }
   &__play,

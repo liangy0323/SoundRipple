@@ -131,7 +131,7 @@
                   }}</span>
                 </span>
               </button>
-              <base-popover v-if="voice.source === 'clone'">
+              <base-popover v-if="voice.source === 'clone'" menu>
                 <template #trigger="{ target }">
                   <base-button
                     class="voice-card__more"
@@ -143,12 +143,19 @@
                   />
                 </template>
                 <template #default="{ close }">
-                  <base-button variant="ghost" icon="Settings2" size="sm" @click="handleClone(voice, close)">{{
-                    voice.clone && !voice.clone.available ? '继续处理' : '编辑音色'
-                  }}</base-button>
-                  <base-button variant="ghost" icon="Trash2" size="sm" @click="confirmDelete(voice, close)"
-                    >删除音色</base-button
-                  >
+                  <div class="voice-card__menu">
+                    <base-button variant="ghost" size="sm" icon="TextPen" @click="handleClone(voice, close)">{{
+                      voice.clone && !voice.clone.available ? '继续处理' : '编辑音色'
+                    }}</base-button>
+                    <base-button
+                      class="voice-card__delete"
+                      variant="ghost"
+                      size="sm"
+                      icon="Trash2"
+                      @click="confirmDelete(voice, close)"
+                      >删除音色</base-button
+                    >
+                  </div>
                 </template>
               </base-popover>
             </li>
