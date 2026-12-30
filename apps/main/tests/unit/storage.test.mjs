@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   readFileSync,
   existsSync,
   readdirSync,
@@ -24,7 +25,8 @@ const yes = async () => true;
 const noop = () => {};
 const work = { kind: 'work', title: '迁移测试', cover: 'door' };
 const setup = (t, notify = noop) => {
-  const base = mkdtempSync(join(tmpdir(), 'sr-storage-'));
+  // Windows 托管运行器的 TEMP 可能使用 8.3 短路径，与作品库一样按真实路径比较。
+  const base = mkdtempSync(join(realpathSync.native(tmpdir()), 'sr-storage-'));
   const db = new DatabaseSync(join(base, 'settings.sqlite'));
   const original = join(base, 'media');
   const legacy = join(base, 'legacy');
