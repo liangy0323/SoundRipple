@@ -19,6 +19,8 @@
 
 ## 桌面打包
 
+[GitHub Release 操作与验收](./publish.md)涵盖发布标签、三平台打包和下载校验。
+
 运行 `pnpm package:desktop`。脚本先构建，再由 [electron-builder](../../apps/main/electron-builder.yml) 在本机生成 `release/` 产物，关闭自动发布。
 
 | 平台    | 安装包 | 安装后重点检查                                                                                  |

@@ -3,8 +3,15 @@ productName: SoundRipple
 directories:
   output: ../../release
 files:
-  - dist/**/*
+  - dist/**/*.js
+  - dist/native/**/*
   - package.json
+  # 工作区依赖会被单独收集。预加载脚本由 extraResources 提供。
+  - '!**/*.map'
+  - '!**/@soundripple/preload/**/*'
+  - '!**/@soundripple/shared/{src,tests}/**/*'
+  - '!**/@soundripple/shared/tsconfig.json'
+asar: true
 asarUnpack:
   - dist/native/**/*
 extraResources:
@@ -12,12 +19,18 @@ extraResources:
     to: brand
   - from: ../../packages/preload/dist
     to: preload
+    filter:
+      - index.js
   - from: ../renderer/dist
     to: renderer
 win:
   icon: ../../resources/brand/soundripple.ico
-  target: nsis
+  artifactName: '${productName}-${version}-win-${arch}.${ext}'
+  target:
+    - nsis
+    - zip
 nsis:
+  artifactName: '${productName}-${version}-win-${arch}-setup.${ext}'
   oneClick: false
   allowToChangeInstallationDirectory: true
   include: build/installer.nsh
@@ -25,9 +38,16 @@ nsis:
     - zh_CN
 mac:
   icon: ../../resources/brand/soundripple.png
+  artifactName: '${productName}-${version}-mac-${arch}.${ext}'
+  # 首版使用本地签名，保留 hardened runtime。改用 Developer ID 时同步移除临时签名的库校验例外。
+  identity: '-'
   category: public.app-category.music
   extendInfo:
     NSMicrophoneUsageDescription: 用于检测麦克风及录制经您授权的音色参考录音。
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
-  target: dmg
+  target:
+    - dmg
+    - zip
+dmg:
+  sign: false

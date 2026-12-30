@@ -1,0 +1,182 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    # 主分支改动打包链路时先预演。分支推送永远不会发布。
+    branches: [main]
+    paths:
+      - '.github/workflows/release.yml'
+      - 'apps/main/electron-builder.yml'
+      - 'apps/main/build/**'
+      - 'scripts/release-helper.mjs'
+      - 'scripts/publish-release.sh'
+      - 'scripts/verify-packaged-app.mjs'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '版本标签，留空使用五个清单的共同版本'
+        required: false
+        type: string
+      verify_only:
+        description: '仅构建、启动验证和生成附件清单'
+        type: boolean
+        default: true
+      draft:
+        description: '上传核验后保留草稿，需先取消仅验证'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: soundripple-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+        with:
+          cache: true
+      - name: Match version and tag
+        id: meta
+        env:
+          EVENT_NAME: ${{ github.ref_type == 'tag' && 'push' || github.event_name == 'workflow_dispatch' && 'workflow_dispatch' || 'preview' }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: node scripts/release-helper.mjs verify
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  build:
+    name: Package ${{ matrix.target }}
+    needs: verify
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            os: windows-latest
+          - target: macos-arm64
+            os: macos-latest
+          - target: macos-x64
+            os: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - uses: pnpm/action-setup@f53f5227a9e83886ab598c617f3c170fab62f0d3 # v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package:desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: pnpm release:smoke
+      - run: pnpm release:stage
+        env:
+          BUILD_TARGET: ${{ matrix.target }}
+      - name: Test Windows archives
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($file in Get-ChildItem -Path release-assets -File) {
+            7z t $file.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+      - name: Test macOS archives
+        if: runner.os == 'macOS'
+        run: |
+          unzip -tq release-assets/*.zip
+          hdiutil verify release-assets/*.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: soundripple-${{ matrix.target }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 5
+
+  assemble:
+    name: Verify downloads and checksums
+    needs: [verify, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: soundripple-*
+          merge-multiple: true
+          path: release-assets
+      - run: node scripts/release-helper.mjs prepare-notes
+        env:
+          INPUT_TAG: ${{ needs.verify.outputs.tag }}
+      - run: cd release-assets && sha256sum --check SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: metadata
+          path: |
+            release-assets/SHA256SUMS.txt
+            release-assets/latest.json
+            release-body.md
+          if-no-files-found: error
+          retention-days: 5
+
+  publish:
+    name: Publish GitHub Release
+    needs: [verify, assemble]
+    if: >-
+      (github.event_name == 'push' && github.ref_type == 'tag') ||
+      (github.event_name == 'workflow_dispatch' && !inputs.verify_only && (github.ref == 'refs/heads/main' || github.ref_type == 'tag'))
+    concurrency: soundripple-publish-${{ needs.verify.outputs.tag }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: soundripple-*
+          merge-multiple: true
+          path: release-assets
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: metadata
+      - name: Upload to draft, verify all files and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.verify.outputs.tag }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+          DRAFT: ${{ inputs.draft || false }}
+        run: bash scripts/publish-release.sh
