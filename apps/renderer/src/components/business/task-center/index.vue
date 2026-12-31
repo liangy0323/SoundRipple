@@ -2,7 +2,11 @@
   <aside
     v-if="rows.length"
     class="task-center"
-    :class="{ 'task-center--compact': props.compact }"
+    :class="{ 'task-center--compact': props.compact, 'task-center--moving': dragging }"
+    :style="
+      props.compact ? undefined : { '--dock-right': jobs.dock.right + 'px', '--dock-bottom': jobs.dock.bottom + 'px' }
+    "
+    :data-below="!props.compact && jobs.dock.bottom > (viewportHeight - 86) / 2"
     aria-label="后台任务"
   >
     <button v-if="notice" class="task-center__notice" type="button" @click="handleAction(notice.task)">
@@ -16,15 +20,31 @@
     <button
       type="button"
       class="task-center__trigger"
-      @click="jobs.notice = undefined"
+      @pointerdown="handleStart"
+      @pointermove="handleMove"
+      @lostpointercapture="handleRelease"
+      @click="handleTrigger"
       :popovertarget="panelId"
       aria-label="任务中心"
-      title="任务中心"
+      :title="props.compact ? '任务中心' : '任务中心 · 拖动调整位置'"
     >
       <template v-if="props.compact"><base-icon icon="List" :size="15" />后台任务</template>
-      <base-crystal-loading v-else :canvas-size="54" :animated="running" aria-hidden="true">
-        <template #fallback><base-icon icon="AudioLines" :size="22" /></template>
-      </base-crystal-loading>
+      <svg
+        v-else
+        class="task-center__glyph"
+        viewBox="0 0 32 32"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M11 6H8a3 3 0 0 0-3 3v16a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3V9a3 3 0 0 0-3-3h-3" />
+        <rect x="11" y="3" width="10" height="6" rx="2.5" />
+        <path d="m9.5 15 1.7 1.7 3-3.6M17.5 15h5M10 22h1" />
+        <path :class="{ 'task-center__writing': running }" d="M14.5 22h8" />
+      </svg>
       <span class="task-center__badge" :data-paused="pending && !running">
         <template v-if="pending">{{ pending }}</template>
         <base-icon v-else icon="Check" :size="13" />
@@ -137,7 +157,7 @@ import { episodeAction, recordingError } from '@/utils';
 import type { EpisodeTask } from '@/types';
 
 /**
- * 制作台用标题栏入口，主布局用右下角悬浮球。
+ * 制作台用标题栏入口，主布局用可拖动的任务图标。
  */
 interface Props {
   /**
@@ -165,6 +185,66 @@ const studio = useStudioStore();
 const jobs = useStudioTasksStore();
 const panelId = useId();
 const panel = useTemplateRef<HTMLElement>('panel');
+
+// 上半屏向下展开，避免任务列表和提醒遮住入口。
+const viewportHeight = ref(0);
+const handleResize = (): void => {
+  viewportHeight.value = window.innerHeight;
+};
+onMounted(() => {
+  if (props.compact) return;
+  handleResize();
+  window.addEventListener('resize', handleResize);
+});
+const dragging = ref(false);
+let pointer: { id: number; x: number; y: number; right: number; bottom: number } | undefined;
+let moved = false;
+
+const handleStart = (event: PointerEvent): void => {
+  if (props.compact || !event.isPrimary || event.button !== 0) return;
+  const button = event.currentTarget as HTMLButtonElement;
+  const rect = button.getBoundingClientRect();
+  moved = false;
+  pointer = {
+    id: event.pointerId,
+    x: event.clientX,
+    y: event.clientY,
+    right: innerWidth - rect.right,
+    bottom: innerHeight - rect.bottom,
+  };
+  button.setPointerCapture(event.pointerId);
+};
+
+const handleMove = (event: PointerEvent): void => {
+  if (!pointer || event.pointerId !== pointer.id) return;
+  const dx = event.clientX - pointer.x;
+  const dy = event.clientY - pointer.y;
+  if (!moved && Math.hypot(dx, dy) < 5) return;
+  if (!moved) {
+    panel.value?.hidePopover();
+    moved = true;
+    dragging.value = true;
+  }
+  jobs.dock = {
+    right: Math.max(12, Math.min(innerWidth - 64, pointer.right - dx)),
+    bottom: Math.max(12, Math.min(innerHeight - 98, pointer.bottom - dy)),
+  };
+};
+
+const handleRelease = (event: PointerEvent): void => {
+  if (pointer?.id !== event.pointerId) return;
+  pointer = undefined;
+  dragging.value = false;
+};
+
+const handleTrigger = (event: MouseEvent): void => {
+  // 拖拽结束浏览器仍会派发 click，键盘触发的按钮始终可打开。
+  if (moved && event.detail) {
+    event.preventDefault();
+    return;
+  }
+  jobs.notice = undefined;
+};
 
 const taskLabel = (task: EpisodeTask): string => {
   if (task.mode === 'export') return '成品导出';
@@ -218,7 +298,7 @@ const rows = computed(() =>
 const pending = computed(() => rows.value.filter(({ task }) => task.status !== 'done').length);
 const running = computed(() => rows.value.some(({ task }) => task.status === 'running'));
 
-const notice = computed(() => rows.value.find(({ task }) => task === jobs.notice));
+const notice = computed(() => rows.value.find(({ task }) => toRaw(task) === toRaw(jobs.notice)));
 
 watch(
   () => jobs.notice,
@@ -237,6 +317,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize);
   if (notice.value) jobs.notice = undefined;
 });
 

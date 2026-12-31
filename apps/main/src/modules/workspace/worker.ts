@@ -11,6 +11,7 @@ import { statSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   CloneStorageCommand,
+  DirectorReport,
   DirectorResult,
   DirectorRunner,
   RecordingProvider,
@@ -60,8 +61,10 @@ if (verifying) {
 const unavailable = new Set<string>();
 // 编导通道只在主进程和工作区之间传递，窗口订阅仅收到任务摘要。
 let sequence = 0;
-let pending: { token: number; finish: (result?: DirectorResult, error?: string) => void } | undefined;
-const analyze: DirectorRunner = (input, scope, signal) =>
+let pending:
+  | { token: number; report: DirectorReport; finish: (result?: DirectorResult, error?: string) => void }
+  | undefined;
+const analyze: DirectorRunner = (input, scope, signal, report) =>
   new Promise((resolve, reject) => {
     const token = ++sequence;
     const abort = () => {
@@ -74,7 +77,7 @@ const analyze: DirectorRunner = (input, scope, signal) =>
       if (result) resolve(result);
       else reject(new Error(error ?? 'DIRECTOR_INTERRUPTED'));
     };
-    pending = { token, finish };
+    pending = { token, finish, report };
     signal.addEventListener('abort', abort, { once: true });
     parentPort?.postMessage({ director: { token, input, scope } });
   });
@@ -111,6 +114,7 @@ parentPort?.on(
   async (request: {
     key: number;
     kind: WorkspaceRequest | 'close' | 'director' | 'recording';
+    activity?: Parameters<DirectorReport>[0];
     result?: DirectorResult | RecordingResult;
     diagnostic?: RecordingDiagnostic;
     error?: string;
@@ -121,7 +125,13 @@ parentPort?.on(
   }) => {
     const { key, kind, data } = request;
     if (kind === 'director') {
-      if (pending?.token === key) pending.finish(request.result as DirectorResult | undefined, request.error);
+      if (pending?.token !== key) return;
+      if (!request.activity) return pending.finish(request.result as DirectorResult | undefined, request.error);
+      try {
+        pending.report(request.activity);
+      } catch {
+        // 活动通知不影响正在等待的两次付费请求，最终结果仍由队列按原流程校验并提交。
+      }
       return;
     }
     if (kind === 'recording') {
@@ -146,8 +156,8 @@ parentPort?.on(
       } else if (kind === 'exportTitle' || kind === 'exportMaster' || kind === 'revealExport') {
         verifyLocation(true);
         if (kind === 'exportMaster') {
-          const { masterId, target } = data as { masterId: string; target: string };
-          parentPort?.postMessage({ key, result: queue.exportMaster(masterId, target) });
+          const { masterId, target, withLrc } = data as { masterId: string; target: string; withLrc: boolean };
+          parentPort?.postMessage({ key, result: queue.exportMaster(masterId, target, withLrc) });
         } else {
           const id = String(data);
           const result = kind === 'exportTitle' ? exportTitle(db, root, id) : deliveredPath(db, id);

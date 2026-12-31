@@ -44,7 +44,11 @@ const setup = () => {
     return {
       statusCode: next.status,
       headers: next.headers,
-      body: { json: () => next.json, arrayBuffer: () => next.wave, dump: () => {} },
+      body: {
+        json: () => next.json,
+        arrayBuffer: () => (String(target).includes('part.srt') ? next.subtitle : next.wave),
+        dump: () => {},
+      },
     };
   };
   const controller = new AbortController();
@@ -85,6 +89,7 @@ test('生成保持编排次序，回执仅返回密文、请求号和原始时�
       { type: 'audio_url', role: 'reference_audio', audio_url: { url: segment.references[1] } },
     ],
     output_format: 'wav',
+    include: ['subtitles.srt'],
     audio_config: { sample_rate: 48000 },
   });
   service.recordingConnection = () => assert.fail('下载不需要解密语音密钥');
@@ -231,4 +236,24 @@ test('回执限定凭据和时效，拒绝任意地址、跳转及伪装成音�
   next.wave = Buffer.from('<html>' + 'a'.repeat(60));
   await assert.rejects(download(receipt), { message: 'RECORDING_DOWNLOAD' });
   assert.equal(calls.length, 3);
+});
+
+test('方舟字幕地址随回执加密，下载不携带密钥，异常字幕不丢音频', async () => {
+  const { next, generate, download, calls } = setup();
+  next.subtitle = Buffer.from('1\n00:00:00,100 --> 00:00:01,100\n门开了。');
+  const withUrl = (subtitle) => ({
+    ...response,
+    content: { ...response.content, subtitles: [{ format: 'srt', url: subtitle }] },
+  });
+  next.json = withUrl(url.replace('test.wav', 'part.srt'));
+  const saved = await generate();
+  assert.doesNotMatch(JSON.stringify(saved), /part.srt|signature/);
+  assert.equal((await download(saved.receipt)).subtitles, next.subtitle.toString());
+  assert.equal(calls[2].headers, undefined);
+  assert.equal(calls[2].method, 'GET');
+  next.json = withUrl('https://example.org/part.srt');
+  const second = await download((await generate()).receipt);
+  assert.deepEqual(second.audio, next.wave);
+  assert.equal(second.subtitles, undefined);
+  assert.equal(calls.length, 5);
 });

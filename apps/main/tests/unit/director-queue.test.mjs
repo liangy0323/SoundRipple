@@ -32,8 +32,8 @@ const rootPath = () => mkdtempSync(join(tmpdir(), 'sr-director-'));
 const setup = (t) => {
   const root = rootPath();
   const calls = [];
-  const run = (input, scope, signal) =>
-    new Promise((resolve, reject) => calls.push({ input, scope, signal, resolve, reject }));
+  const run = (input, scope, signal, report) =>
+    new Promise((resolve, reject) => calls.push({ input, scope, signal, report, resolve, reject }));
   let db = openDatabase(root);
   const connect = () => new StudioQueue(db, () => {}, 60000, run);
   let queue = connect();
@@ -78,6 +78,51 @@ const setup = (t) => {
   };
 };
 
+test('编导并发分析和复核分别上报，先完成复核不会提前推进已保存进度或传出原稿', async (t) => {
+  const q = setup(t);
+  const input = q.create('车停了。');
+  q.start(input);
+  q.tick(2);
+  const [call] = q.calls;
+  const reads = [];
+  const running = analyzeBlock(call.input, () => new Promise((resolve) => reads.push(resolve)), call.report);
+  const first = q.task(input);
+  assert.equal(first.activity.start, 0);
+  assert.equal(first.activity.end, 4);
+  assert.equal(first.activity.analyzed, false);
+  const result = JSON.stringify({ lines: [[1, 1, 'narration', '旁白']] });
+  const revision = q.request('list').revision;
+  reads[1](result);
+  await setImmediate();
+  const half = q.task(input);
+  assert.equal(half.activity.reviewed, true);
+  assert.equal(half.activity.analyzed, false);
+  assert.equal(half.progress, 0);
+  assert.equal(half.lineCount, 0);
+  assert.ok(q.request('list').revision > revision);
+  assert.doesNotMatch(JSON.stringify(half), /车停了|旁白/);
+  reads[0](result);
+  call.resolve(await running);
+  await setImmediate();
+  assert.equal(q.task(input).status, 'done');
+  assert.equal(q.task(input).activity, undefined);
+});
+test('暂停与继续隔离前一轮的标注状态，忽略迟到上报', (t) => {
+  const q = setup(t);
+  const input = q.create();
+  q.start(input);
+  q.tick(2);
+  const [call] = q.calls;
+  const activity = { start: 0, end: 4, since: Date.now(), analyzed: true, reviewed: false };
+  call.report(activity);
+  q.control(q.task(input), 'pause');
+  q.tick();
+  assert.equal(q.task(input).activity, undefined);
+  q.control(q.task(input), 'resume');
+  q.tick(2);
+  call.report(activity);
+  assert.equal(q.task(input).activity, undefined);
+});
 test('两集排队，第一集交给用户选角时自动开始第二集。清空任务与重开都不丢失分角稿', async (t) => {
   const q = setup(t);
   const first = q.create('车停了。\r\n“是谁？”');

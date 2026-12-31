@@ -9,6 +9,7 @@
       :volume="muted ? 0 : volume / 100"
       @loadedmetadata="handleReady"
       @timeupdate="handleTime"
+      @seeked="handleTime"
       @pause="handlePause"
       @ended="handleEnded"
       @error="handleError"
@@ -68,22 +69,35 @@
       <template v-if="!props.compact">
         <base-button
           variant="icon"
+          :popovertarget="volumeId"
           :icon="muted || !volume ? 'VolumeX' : 'Volume2'"
-          :aria-label="muted || !volume ? '取消静音' : '静音'"
-          @click="handleMute"
+          :aria-label="'调节音量，当前 ' + level + '%'"
+          :title="'音量 ' + level + '%'"
         />
-        <base-slider
-          class="episode-player__volume"
-          :model-value="muted ? 0 : volume"
-          aria-label="成片音量"
-          @update:model-value="handleVolume"
-        />
+        <div :id="volumeId" class="base-layer episode-player__volume" popover="auto" role="group" aria-label="音量控制">
+          <base-button
+            variant="icon"
+            size="sm"
+            :icon="level ? 'Volume2' : 'VolumeX'"
+            :aria-label="level ? '静音' : '取消静音'"
+            :title="level ? '静音' : '取消静音'"
+            @click="handleMute"
+          />
+          <base-slider
+            :model-value="level"
+            aria-label="成片音量"
+            :aria-valuetext="level + '%'"
+            @update:model-value="handleVolume"
+          />
+          <span>{{ level }}%</span>
+        </div>
       </template>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { playbackLine } from './playback-line';
 import type { ProductionMaster } from '@soundripple/shared';
 
 const playing = defineModel<string>('playing', { default: '' });
@@ -124,15 +138,19 @@ interface Emits {
    * 本次读取失败的受管成片标识。
    */
   unavailable: [id: string];
+  /** 成片回听或拖动时，通知阅读器当前句序号。 */
+  line: [index: number];
 }
 
 const emits = defineEmits<Emits>();
 const gradientId = useId();
+const volumeId = useId();
 const audio = useTemplateRef<HTMLAudioElement>('audio');
 const position = ref(0);
 const failed = ref(false);
 const volume = ref(100);
 const muted = ref(false);
+const level = computed(() => (muted.value ? 0 : volume.value));
 const active = computed(() => playing.value === props.episodeId);
 const duration = computed(() => (props.master ? props.master.durationMs / 1000 : (props.sampleSeconds ?? 0)));
 
@@ -157,10 +175,21 @@ const wavePath = computed(() => {
   return 'M' + upper.join(' ') + ' ' + lower.reverse().join(' ') + 'Z';
 });
 
+// 只在跨句时更新剧本。拖动、暂停和后台恢复均按实际媒体位置定位。
+let lastLine = -1;
+const handleLine = (seconds: number): void => {
+  if (props.compact) return;
+  const index = playbackLine(props.master?.startsMs, seconds * 1000);
+  if (index === lastLine) return;
+  lastLine = index;
+  emits('line', index);
+};
+
 const handleSeek = (seconds: number): void => {
   position.value = Math.min(duration.value, Math.max(0, seconds));
   const player = audio.value;
   if (player?.readyState) player.currentTime = position.value;
+  handleLine(position.value);
 };
 
 const handleReady = (): void => {
@@ -169,7 +198,10 @@ const handleReady = (): void => {
 
 const handleTime = (): void => {
   const player = audio.value;
-  if (player?.readyState && !player.ended) position.value = player.currentTime;
+  if (player?.readyState && !player.ended) {
+    position.value = player.currentTime;
+    if (active.value || position.value) handleLine(position.value);
+  }
 };
 
 const handlePause = (): void => {
@@ -179,12 +211,14 @@ const handlePause = (): void => {
 const handleEnded = (): void => {
   if (active.value) playing.value = '';
   position.value = 0;
+  handleLine(-1);
 };
 
 const handleError = (): void => {
   if (failed.value) return;
   if (active.value) playing.value = '';
   failed.value = true;
+  handleLine(-1);
   if (props.master) emits('unavailable', props.master.id);
 };
 
@@ -208,8 +242,15 @@ watch(active, (enabled, _, onCleanup) => {
   const player = audio.value;
   if (player && props.master) {
     let stale = false;
+    const timer =
+      !props.compact && props.master.startsMs?.length
+        ? setInterval(() => {
+            if (!player.paused && !player.ended) handleLine(player.currentTime);
+          }, 50)
+        : undefined;
     onCleanup(() => {
       stale = true;
+      clearInterval(timer);
       player.pause();
     });
     if (failed.value) {

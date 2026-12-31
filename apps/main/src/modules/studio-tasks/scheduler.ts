@@ -78,9 +78,9 @@ export class StudioQueue {
   /**
    * 只接收主进程保存窗口确认的外部位置。普通任务接口无权指定路径。
    */
-  exportMaster(masterId: string, target: string): TaskSnapshot {
+  exportMaster(masterId: string, target: string, withLrc = false): TaskSnapshot {
     if (!this.production) throw new Error('EXPORT_SOURCE');
-    const file = enqueueExport(this.db, this.production.root, masterId, target);
+    const file = enqueueExport(this.db, this.production.root, masterId, target, withLrc);
     this.deliveries.set(file.id, file);
     return this.sync();
   }
@@ -264,7 +264,23 @@ export class StudioQueue {
     try {
       if (!this.direct) throw new Error('DIRECTOR_CONFIG');
       const { input, scope } = directorBlock(this.db, task);
-      const result = await this.direct(input, scope, controller.signal);
+      // 两路标注各自完成时更新当前段的状态，只有整段校验通过才推进原稿位置。
+      const result = await this.direct(input, scope, controller.signal, (activity) => {
+        if (controller.signal.aborted || this.active?.controller !== controller) return;
+        const updated = transaction(this.db, () => {
+          const changed = this.db
+            .prepare("UPDATE tasks SET seq=seq+1 WHERE id=? AND run_no=? AND status='running'")
+            .run(task.id, task.run);
+          if (!changed.changes) return false;
+          this.db
+            .prepare(
+              "UPDATE task_steps SET checkpoint_json=json_set(coalesce(checkpoint_json,'{}'),'$.activity',json(?)) WHERE task_id=? AND step_no=1"
+            )
+            .run(JSON.stringify(activity), task.id);
+          return true;
+        });
+        if (updated) this.emit(snapshot(this.db));
+      });
       if (controller.signal.aborted) return;
       transaction(this.db, () => {
         if (!this.valid(task)) return;

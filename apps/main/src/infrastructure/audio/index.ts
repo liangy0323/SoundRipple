@@ -17,6 +17,14 @@ import { pipeline } from 'node:stream/promises';
 import { readWave, waveHeader } from './wave';
 
 export { exportWave } from './export';
+export { alignSegment, formatLrc } from './subtitles';
+
+/** 从录音本身取得 PCM 时长，保留亚毫秒精度用于拼接。 */
+export const waveDuration = (audio: Uint8Array): number => {
+  const bytes = Buffer.from(audio.buffer, audio.byteOffset, audio.byteLength);
+  const wave = readWave(bytes.length, (offset, size) => bytes.subarray(offset, offset + size));
+  return (wave.length * 1000) / wave.format.readUInt32LE(8);
+};
 
 // 工作区线程中只留头部与文件身份。下次拖动进度条不重复扫描整集，换盘、替换文件和原位修改均须重验。
 const checked = new Map<string, ReturnType<typeof readWave> & { stamp: string }>();
@@ -28,6 +36,36 @@ const stamp = (path: string, size: number): string => {
   return [stat.dev, stat.ino, stat.ctimeNs, stat.mtimeNs, stat.size].join(':');
 };
 
+// 旧成片只需读取分段头部，无须重新扫描整本书的所有 PCM 数据。
+// 原始片段丢失时整集仍可播放，按已登记字节数近似换算相对时长。
+export const recordingLength = (root: string, id: string, size: number): number => {
+  const fallback = Math.max(1, size - 44) / 96;
+  if (!/^[0-9a-f]{64}$/.test(id)) return fallback;
+  const path = join(root, 'assets', id);
+  try {
+    if (!lstatSync(join(root, 'assets')).isDirectory()) return fallback;
+    const cached = checked.get(path);
+    if (cached && cached.stamp === stamp(path, size)) return (cached.length * 1000) / cached.format.readUInt32LE(8);
+    stamp(path, size);
+    const fd = openSync(path, 'r');
+    try {
+      const wave = readHeader(fd, size);
+      return (wave.length * 1000) / wave.format.readUInt32LE(8);
+    } finally {
+      closeSync(fd);
+    }
+  } catch {
+    return fallback;
+  }
+};
+
+const readHeader = (fd: number, size: number) =>
+  readWave(size, (offset, length) => {
+    const block = Buffer.allocUnsafe(length);
+    if (readSync(fd, block, 0, length, offset) !== length) throw invalid();
+    return block;
+  });
+
 const inspect = (path: string, id: string, size: number) => {
   const before = stamp(path, size);
   const hit = checked.get(path);
@@ -35,11 +73,7 @@ const inspect = (path: string, id: string, size: number) => {
 
   const fd = openSync(path, 'r');
   try {
-    const wave = readWave(size, (offset, length) => {
-      const block = Buffer.allocUnsafe(length);
-      if (readSync(fd, block, 0, length, offset) !== length) throw invalid();
-      return block;
-    });
+    const wave = readHeader(fd, size);
     const hash = createHash('sha256');
     const block = Buffer.allocUnsafe(Math.min(512 * 1024, size));
     for (let offset = 0; offset < size; ) {

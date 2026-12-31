@@ -25,6 +25,8 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
   const tasks = shallowRef<EpisodeTask[]>([]);
   const steps = new Map<EpisodeTask, () => void>();
   const notice = shallowRef<EpisodeTask>();
+  // 窗口内切换作品时保留用户摆放的位置，重新启动后回到右下角。
+  const dock = ref({ right: 24, bottom: 24 });
   let timer: ReturnType<typeof setInterval> | undefined;
 
   const api = typeof window === 'undefined' ? undefined : window.electronAPI?.tasks;
@@ -44,7 +46,9 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
     const desktop = state.tasks.map((row) => {
       const prior = byId.get(row.id);
       const changed = live && prior?.status !== row.status;
-      const item = prior ? Object.assign(prior, row, { reason: row.reason }) : shallowReactive<EpisodeTask>({ ...row });
+      const item = prior
+        ? Object.assign(prior, row, { reason: row.reason, activity: row.activity })
+        : shallowReactive<EpisodeTask>({ ...row });
       // 导出完成不回读剧本，也不改变剧集阶段。小文件可能在首次收到进度前就已交付。
       if (row.mode === 'export') {
         if (changed && row.status === 'done') notice.value = item;
@@ -274,6 +278,7 @@ export const useStudioTasksStore = defineStore('studio-tasks', () => {
     submit,
     error,
     tasks,
+    dock,
     notice,
     activeFor,
     cancelForReview,

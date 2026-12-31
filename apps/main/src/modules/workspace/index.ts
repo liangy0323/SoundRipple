@@ -84,7 +84,10 @@ export const createWorkspace = (
     active = { token, controller };
     try {
       if (!direct) throw new Error('DIRECTOR_CONFIG');
-      const result = await direct(input, scope, controller.signal);
+      const result = await direct(input, scope, controller.signal, (activity) => {
+        if (!controller.signal.aborted && active?.token === token)
+          thread.postMessage({ kind: 'director', key: token, activity });
+      });
       if (controller.signal.aborted) return;
       thread.postMessage({ kind: 'director', key: token, result });
       logDiagnostic('director', 'block-analyzed', {

@@ -28,13 +28,13 @@ const downloadTarget = (raw: string): URL => {
 export const requestRecording = async (
   job: { proxy: string | null } & (
     | { action: 'generate'; apiKey: string; text: string; references: string[] }
-    | { action: 'download'; url: string }
+    | { action: 'download'; url: string; subtitle?: boolean }
   ),
   perform = request
 ): Promise<{ status: number; body?: unknown; diagnostic?: RecordingDiagnostic }> => {
   const download = job.action === 'download';
-  const timeout = download ? 180_000 : 900_000;
-  const options = { maxResponseSize: download ? MAX_AUDIO_BYTES : 1_000_000, connectTimeout: 15_000 };
+  const timeout = download ? (job.subtitle ? 12_000 : 180_000) : 900_000;
+  const options = { maxResponseSize: download && !job.subtitle ? MAX_AUDIO_BYTES : 1_000_000, connectTimeout: 15_000 };
   const dispatcher = job.proxy ? new ProxyAgent({ ...options, uri: job.proxy }) : new Agent(options);
   let received: RecordingDiagnostic | undefined;
   try {
@@ -61,6 +61,7 @@ export const requestRecording = async (
               { type: 'text', text: job.text },
               ...job.references.map((url) => ({ type: 'audio_url', role: 'reference_audio', audio_url: { url } })),
             ],
+            include: ['subtitles.srt'],
             output_format: 'wav',
             audio_config: { sample_rate: 48000 },
           }),
@@ -84,6 +85,7 @@ export const requestRecording = async (
       return { status, diagnostic: received };
     }
     const wave = Buffer.from(await body.arrayBuffer());
+    if (job.subtitle) return { status, body: wave.toString('utf8') };
     if (
       wave.length <= 44 ||
       wave.length > MAX_AUDIO_BYTES ||

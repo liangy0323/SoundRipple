@@ -54,7 +54,25 @@
   }
 
   &__volume {
-    flex: 0 1 84px;
+    position-area: top span-left;
+    position-try-fallbacks:
+      top,
+      bottom span-left;
+    margin-block: 8px;
+    width: 222px;
+    padding: 8px 12px;
+    font-variant-numeric: tabular-nums;
+    &:popover-open {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    span {
+      width: 4ch;
+      text-align: right;
+      color: var(--text-secondary);
+      font-size: var(--font-size-sm);
+    }
   }
 
   &__error {

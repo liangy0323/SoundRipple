@@ -123,7 +123,7 @@ export interface ProductionPlan {
 }
 
 /**
- * 只返回可回放成片的标识和实际时长，文件由主进程管理。
+ * 返回成片标识、实际时长和逐句时间，文件由主进程管理。
  */
 export interface ProductionMaster {
   /**
@@ -134,6 +134,10 @@ export interface ProductionMaster {
    * 按本地音频帧数计算的毫秒数。
    */
   durationMs: number;
+  /** 按最终演播稿顺序排列的句首时间，单位为毫秒。 */
+  startsMs?: number[];
+  /** 有台词未匹配字幕，已按录音段内的文本长度插值。 */
+  estimated?: boolean;
 }
 
 /**

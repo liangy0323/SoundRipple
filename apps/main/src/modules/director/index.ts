@@ -1,4 +1,4 @@
-import type { DirectorInput, DirectorMessages, DirectorResult } from '@/types';
+import type { DirectorInput, DirectorMessages, DirectorReport, DirectorResult } from '@/types';
 import { alignLines, compareReadings, QUOTES, splitSource } from './lines';
 
 export { suggestSpeaker } from './review';
@@ -58,7 +58,8 @@ const findEnd = (text: string, start: number, budget: number): number => {
  */
 export const analyzeBlock = async (
   input: DirectorInput,
-  ask: (messages: DirectorMessages) => Promise<string>
+  ask: (messages: DirectorMessages) => Promise<string>,
+  report?: DirectorReport
 ): Promise<DirectorResult> => {
   const { source, offset } = input;
   if (!Number.isSafeInteger(offset) || offset < 0 || offset >= source.length || boundary(source, offset) !== offset)
@@ -76,11 +77,20 @@ export const analyzeBlock = async (
     const user = JSON.stringify({ characters, before, source: parts, after });
     if (parts.length > 160 || RULES.length + user.length + 100 > INPUT_BUDGET) continue;
     const end = stop + (source.slice(stop).match(/^\s*/u)?.[0].length ?? 0);
-    const read = async (instruction: string) =>
-      alignLines(input, end, parts, await ask({ user, system: RULES + '\n' + instruction }));
+    const activity = { start, end: stop, since: Date.now(), analyzed: false, reviewed: false };
+    report?.({ ...activity });
+    const read = async (part: 'analyzed' | 'reviewed', instruction: string) => {
+      const lines = alignLines(input, end, parts, await ask({ user, system: RULES + '\n' + instruction }));
+      activity[part] = true;
+      report?.({ ...activity });
+      return lines;
+    };
     const [draft, review] = await Promise.all([
-      read('从前往后梳理每次发声。注意连续对白轮次、引号后的动作与没有引号的内心独白。'),
-      read('独立复核。检查前后署名、代词、跨段接话和消息来源。被叫到的人不一定在说话。心声前的引导语及标点留给旁白。'),
+      read('analyzed', '从前往后梳理每次发声。注意连续对白轮次、引号后的动作与没有引号的内心独白。'),
+      read(
+        'reviewed',
+        '独立复核。检查前后署名、代词、跨段接话和消息来源。被叫到的人不一定在说话。心声前的引导语及标点留给旁白。'
+      ),
     ]);
     const lines = compareReadings(draft, review);
     return { end, lines };

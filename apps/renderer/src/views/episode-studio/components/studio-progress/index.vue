@@ -1,11 +1,11 @@
 <template>
-  <section class="studio-progress" aria-label="本集任务进度">
+  <section class="studio-progress" :class="{ 'studio-progress--active': running }" aria-label="本集任务进度">
     <div
       class="studio-progress__body"
       :class="{ 'studio-progress__body--review': props.reviewModel || props.needsModel }"
     >
       <div ref="orb" class="studio-progress__orb" aria-hidden="true">
-        <base-crystal-loading v-if="running" :canvas-size="220" />
+        <base-crystal-loading v-if="running" dust :canvas-size="208" />
         <span v-else class="studio-progress__mark"><base-icon :icon="queued ? 'Clock3' : 'Pause'" :size="34" /></span>
       </div>
       <h1 aria-live="polite">{{ heading }}</h1>
@@ -13,18 +13,59 @@
       <div class="studio-progress__card">
         <header>
           <base-icon :icon="prepare ? 'Sparkles' : 'AudioLines'" :size="17" />
-          <strong>{{ prepare ? 'AI 编导 · 制作剧本' : '整集音频制作' }}</strong>
+          <strong>{{ directing ? '剧本进度' : prepare ? 'AI 编导 · 制作剧本' : '整集音频制作' }}</strong>
           <small v-if="!props.task.directed && !recording">本地演示</small>
+          <span v-if="directing" class="studio-progress__count">{{
+            props.task.lineCount
+              ? '已复核 ' + props.task.lineCount + ' 句'
+              : '原稿 ' + props.count.toLocaleString() + ' 字'
+          }}</span>
           <b v-if="recording">{{ recording.completed }} / {{ recording.total }} 段就绪</b>
-          <b v-else>{{ queued ? '排队中' : waiting ? '分析与复核中' : props.task.progress + '%' }}</b>
+          <b v-else>{{ queued ? '排队中' : waiting && !activity ? '分析与复核中' : props.task.progress + '%' }}</b>
         </header>
-        <progress
-          v-if="!queued"
-          :value="recording?.completed ?? (waiting ? undefined : props.task.progress)"
-          :max="recording?.total ?? 100"
-          :aria-label="heading"
-        ></progress>
-        <footer>
+        <div v-if="!queued" class="studio-progress__track">
+          <progress
+            :value="recording?.completed ?? (waiting ? undefined : props.task.progress)"
+            :max="recording?.total ?? 100"
+            :aria-label="heading"
+          ></progress>
+        </div>
+        <div v-if="directing" class="studio-progress__work">
+          <div class="studio-progress__meta">
+            <span
+              ><i class="studio-progress__signal" aria-hidden="true"><i v-for="i in 5" :key="i" /></i
+              >{{ readingStatus }}</span
+            >
+            <time v-if="activity">本段用时 {{ clock }}</time>
+          </div>
+          <div class="studio-progress__excerpt">
+            <p :key="activity?.start">
+              {{
+                excerpt ||
+                (props.task.lineCount ? '已保存复核结果，正在整理下一段原稿…' : '正在读取本集原稿与角色资料…')
+              }}
+            </p>
+          </div>
+          <div class="studio-progress__reads" aria-live="polite">
+            <div
+              v-for="step in readings"
+              :key="step.label"
+              class="studio-progress__read"
+              :class="{ 'studio-progress__read--done': step.done }"
+            >
+              <base-icon v-if="step.done" icon="CircleCheck" :size="16" />
+              <i
+                v-else
+                class="studio-progress__pulse"
+                :class="{ 'studio-progress__pulse--idle': !activity }"
+                aria-hidden="true"
+              ></i>
+              <span>{{ step.label }}</span>
+              <small>{{ step.done ? '已完成' : activity ? '进行中' : '准备中' }}</small>
+            </div>
+          </div>
+        </div>
+        <footer v-else>
           <span>{{ detail }}</span>
           <span v-if="waitingForAudio" class="studio-progress__elapsed">已等待 {{ elapsed }} 秒</span>
           <span v-if="props.task.directed && props.task.lineCount" class="studio-progress__elapsed">
@@ -121,6 +162,8 @@ interface Props {
    * 原稿有效字数。
    */
   count: number;
+  /** 仅从本页已有的单集原稿截取本段，后台事件不附原文。 */
+  source?: string;
   /**
    * 当前稿仍满足第一次确认，可查看恢复清单。
    */
@@ -162,6 +205,26 @@ const leaving = ref(false);
 const prepare = computed(() => props.task.mode === 'prepare');
 const recording = computed(() => props.task.recording);
 const running = computed(() => props.task.status === 'running');
+const directing = computed(() => props.task.directed && running.value);
+const activity = computed(() => (directing.value ? props.task.activity : undefined));
+const excerpt = computed(() => {
+  const part = activity.value;
+  if (!part || !props.source || part.end > props.source.length) return '';
+  return props.source.slice(part.start, part.end).trim().replace(/\s+/g, ' ');
+});
+const readingStatus = computed(() => {
+  if (!activity.value) return props.task.lineCount ? '准备下一段' : '准备读稿';
+  if (activity.value.analyzed && activity.value.reviewed) return '正在比对标注';
+  return excerpt.value ? '正在读稿 · 本段 ' + excerpt.value.replace(/\s/g, '').length + ' 字' : '正在读稿';
+});
+const readings = computed(() => [
+  { label: '识别旁白与对白', done: activity.value?.analyzed },
+  { label: '独立复核说话人', done: activity.value?.reviewed },
+]);
+const elapsed = ref(0);
+const clock = computed(() =>
+  [Math.floor(elapsed.value / 60), elapsed.value % 60].map((n) => String(n).padStart(2, '0')).join(':')
+);
 const waiting = computed(() => props.task.directed && running.value && props.task.lineCount === 0);
 const queued = computed(() => props.task.status === 'queued');
 const paused = computed(() => props.task.status === 'paused');
@@ -172,7 +235,6 @@ const diagnostic = computed(() => (retry.value ? recording.value?.diagnostic : u
 const waitingForAudio = computed(() =>
   running.value && recording.value?.phase === 'recording' ? recording.value.since : undefined
 );
-const elapsed = ref(0);
 const segment = computed(() => {
   const part = recording.value;
   if (!part?.firstLine || !part.lastLine || queued.value || part.phase === 'merging') return '';
@@ -219,7 +281,7 @@ const hint = computed(() => {
   if (props.task.directed && (paused.value || retry.value))
     return '只继续处理未完成的片段，重新请求分析和复核可能再次计费。';
   if (props.task.directed && running.value)
-    return '可转入后台，在任务中心查看进度。暂停或取消后，已提交的请求仍可能计费。';
+    return '后台运行时可在任务中心查看进度。暂停或取消后，已提交的请求仍可能计费。';
   if (paused.value) return '进度已保留，可在任务中心继续。';
   if (retry.value) return '请先处理上面的问题。';
   return '可以继续处理其他集，右下角可查看进度，完成后会提醒你。';
@@ -276,11 +338,14 @@ const handleConfigure = (): void => {
   settings.isSettingsOpen = true;
 };
 
-// 只显示已经发出请求的等待时间，段数完全由主进程回执更新。
+// 只对有真实起始时间的阶段计时，计时不影响进度百分比。
 watch(
-  waitingForAudio,
+  () => activity.value?.since ?? waitingForAudio.value,
   (since, _, onCleanup) => {
-    if (!since || typeof window === 'undefined') return;
+    if (!since || typeof window === 'undefined') {
+      elapsed.value = 0;
+      return;
+    }
     const tick = () => {
       elapsed.value = Math.max(0, Math.floor((Date.now() - since) / 1000));
     };
@@ -312,11 +377,11 @@ const handleBackground = async (): Promise<void> => {
     !matchMedia('(prefers-reduced-motion: reduce)').matches
   ) {
     const rect = node.getBoundingClientRect();
-    const x = innerWidth - 51 - rect.left - rect.width / 2;
-    const y = innerHeight - 51 - rect.top - rect.height / 2;
+    const x = innerWidth - Math.min(jobs.dock.right, innerWidth - 64) - 26 - rect.left - rect.width / 2;
+    const y = innerHeight - Math.min(jobs.dock.bottom, innerHeight - 98) - 26 - rect.top - rect.height / 2;
     await node
       .animate(
-        [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${54 / rect.width})`, opacity: 0.6 }],
+        [{ transform: 'none' }, { transform: `translate(${x}px, ${y}px) scale(${30 / rect.width})`, opacity: 0.12 }],
         { duration: 360, easing: 'cubic-bezier(.5,0,.35,1)', fill: 'forwards' }
       )
       .finished.catch(() => undefined);

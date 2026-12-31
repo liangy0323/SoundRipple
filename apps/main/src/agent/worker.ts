@@ -19,7 +19,10 @@ process.parentPort.once('message', async (event) => {
       process.parentPort.postMessage({ result });
       return;
     }
-    const result = job.kind === 'review' ? await suggestSpeaker(job.input, ask) : await analyzeBlock(job.input, ask);
+    const result =
+      job.kind === 'review'
+        ? await suggestSpeaker(job.input, ask)
+        : await analyzeBlock(job.input, ask, (activity) => process.parentPort.postMessage({ activity }));
     process.parentPort.postMessage({ result });
   } catch (error) {
     process.parentPort.postMessage({

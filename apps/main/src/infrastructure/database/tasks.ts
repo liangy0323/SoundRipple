@@ -15,13 +15,16 @@ export const snapshot = (db: DatabaseSync): TaskSnapshot => {
       `SELECT t.id, drama_id AS dramaId, episode_id AS episodeId,input_version AS sourceRev,
     kind AS mode,s.phase,status,run_no AS run,reason,coalesce(json_extract(checkpoint_json,'$.progress'),0) AS progress,
     coalesce(json_extract(checkpoint_json,'$.lineCount'),0) AS lineCount,
+    json_extract(checkpoint_json,'$.activity') AS activity,
     json_extract(checkpoint_json,'$.recording') AS production
     FROM tasks t JOIN task_steps s ON s.task_id=t.id AND step_no=1
     WHERE hidden_at IS NULL AND status<>'cancelled' ORDER BY s.ready_at,t.rowid`
     )
     .all();
-  const tasks = rows.map(({ phase, production, ...row }) => {
+  const tasks = rows.map(({ phase, production, activity, ...row }) => {
     if (phase === 'production') return { ...row, recording: JSON.parse(String(production)) };
+    if (phase === 'direct' && activity && row.status === 'running')
+      return { ...row, directed: true, activity: JSON.parse(String(activity)) };
     return phase === 'direct' ? { ...row, directed: true } : row;
   });
   const deliveries = db
@@ -210,11 +213,11 @@ export const settle = (
   ).run(attempt, reason, now, id);
   const state =
     status === 'queued' ? 'ready' : status === 'paused' ? 'waiting' : status === 'failed' ? 'blocked' : status;
-  db.prepare('UPDATE task_steps SET state=?,ready_at=coalesce(?,ready_at) WHERE task_id=? AND step_no=1').run(
-    state,
-    status === 'queued' ? tail(db) : null,
-    id
-  );
+  db.prepare(
+    `UPDATE task_steps SET state=?,ready_at=coalesce(?,ready_at),
+    checkpoint_json=CASE WHEN phase='direct' THEN json_remove(checkpoint_json,'$.activity') ELSE checkpoint_json END
+    WHERE task_id=? AND step_no=1`
+  ).run(state, status === 'queued' ? tail(db) : null, id);
   if (status === 'cancelled')
     db.prepare("UPDATE task_steps SET state='cancelled' WHERE task_id=? AND step_no>1 AND state<>'done'").run(id);
   db.prepare(

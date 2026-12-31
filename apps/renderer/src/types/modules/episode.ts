@@ -28,6 +28,8 @@ export interface EpisodeTask {
    * 外发分析任务的暂停与重试需提示模型用量。
    */
   directed?: boolean;
+  /** 仅运行中的编导请求提供当前段信息。 */
+  activity?: StudioTask['activity'];
   /**
    * 主进程任务标识。
    */

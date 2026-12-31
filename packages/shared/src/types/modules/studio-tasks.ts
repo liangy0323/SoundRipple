@@ -229,6 +229,14 @@ export interface StudioTask extends Omit<TaskTarget, 'mode'> {
    * 使用文本模型分析的任务需明确授权后继续，旧本地任务沿用原恢复方式。
    */
   directed?: boolean;
+  /** 本轮正在处理的原稿区间和两次独立标注的完成状态。只传位置，不传原稿或模型输出。 */
+  activity?: {
+    start: number;
+    end: number;
+    since: number;
+    analyzed: boolean;
+    reviewed: boolean;
+  };
   /**
    * 任务标识。
    */

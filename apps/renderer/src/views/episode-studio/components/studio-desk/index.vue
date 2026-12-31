@@ -3,6 +3,7 @@
     v-if="task"
     :task="task"
     :count="count"
+    :source="props.episode.script"
     :title="props.drama.dramaTitle + ' · ' + props.episode.episodeTitle"
     :can-recover="stage === 'produce'"
     :review-model="rejected && model ? model.label || model.model : undefined"
@@ -108,7 +109,12 @@
         :readonly="busy !== undefined"
         @input="handleScript(($event.target as HTMLTextAreaElement).value)"
       />
-      <script-reader v-else-if="reading || stage === 'done'" :rows="rows" />
+      <script-reader
+        v-else-if="reading || stage === 'done'"
+        :rows="rows"
+        :active-line="stage === 'done' ? activeLine : -1"
+        :playing="!!playing"
+      />
       <speaker-cast
         v-else-if="stage === 'cast'"
         :drama="props.drama"
@@ -139,8 +145,10 @@
       <div v-if="stage === 'done' && session.master" class="studio-editor__player">
         <episode-player
           :key="session.master.id"
+          v-model:playing="playing"
           :episode-id="props.episode.id"
           :master="session.master"
+          @line="activeLine = $event"
           :title="props.episode.episodeTitle"
           @unavailable="studio.checkMaster(props.drama.id, props.episode.id, $event)"
         />
@@ -192,7 +200,7 @@
           <base-button
             variant="primary"
             icon="FolderOutput"
-            title="将整集另存为 WAV 音频"
+            :title="withLrc ? '保存 WAV 和同名 LRC 字幕' : '将整集另存为 WAV 音频'"
             :disabled="blocked"
             :loading="jobs.choosingExport || (!!delivery && !exportFailed)"
             @click="jobs.exportMaster(session.master.id)"
@@ -340,7 +348,7 @@ import SpeakerCast from '../speaker-cast/index.vue';
 import ProductionPreview from '../production-preview/index.vue';
 import { useContentReview } from '../../composables/use-content-review';
 import { useEpisodeStudio } from '../../composables/use-episode-studio';
-import { useStudioStore, useStudioTasksStore } from '@/stores';
+import { useSettingsStore, useStudioStore, useStudioTasksStore } from '@/stores';
 import { contentRisks, formatScript, getScriptRows } from '@/utils';
 import type { TaskStart } from '@soundripple/shared';
 import type { Drama, DramaEpisode } from '@/types';
@@ -396,6 +404,16 @@ const {
 } = actionsState;
 const studio = useStudioStore();
 const jobs = useStudioTasksStore();
+const settings = useSettingsStore();
+const withLrc = computed(() => settings.exportConfig.exportLrcSubtitle);
+const activeLine = ref(-1);
+const playing = ref('');
+watch(
+  () => session.master?.id,
+  () => {
+    activeLine.value = -1;
+  }
+);
 const local = studio.isDesktop;
 const labels = {
   source: '原稿确认',
@@ -492,7 +510,13 @@ const status = computed(() => {
   if (stage.value === 'cast' && checking.value) return '正在检查音色…';
   if (exportFailed.value) return jobs.exportFailure(delivery.value?.reason);
   if (stage.value === 'done')
-    return session.master ? 'WAV · 整集 ' + session.lines.length + ' 句' : '整集制作演示完成 · 无音频文件';
+    return session.master
+      ? (withLrc.value ? 'WAV + LRC' : 'WAV') +
+          ' · 整集 ' +
+          session.lines.length +
+          ' 句' +
+          (session.master.estimated ? ' · 时间估算' : '')
+      : '整集制作演示完成 · 无音频文件';
   if (missing.value.length)
     return missing.value.length > 2
       ? '还有 ' + missing.value.length + ' 位出场者待配音'
@@ -515,7 +539,9 @@ const guide = computed(() => {
   if (stage.value === 'source') return '先在左侧核对文字。我会按原文整理旁白和对白，把无法判断的说话人留给你确认。';
   if (stage.value === 'done')
     return session.master
-      ? '对照台词回听整集。点「导出成品」保存 WAV 音频，保留原始音质。'
+      ? withLrc.value
+        ? '回听时自动跟随当前台词。导出成品时同时保存 WAV 和同名 LRC 字幕。'
+        : '回听时自动跟随当前台词。可在导出设置中开启同名 LRC 字幕。'
       : '开发样例只演示进度，可以导出分角色剧本。';
   if (reading.value) return '逐句对照原文，检查是谁在说话。选好音色后，可在「台词校对」里处理疑问。';
   if (stage.value === 'cast')

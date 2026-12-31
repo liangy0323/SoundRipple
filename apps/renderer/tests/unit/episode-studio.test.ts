@@ -2,12 +2,14 @@ import { afterEach, expect, it, rs } from '@rstest/core';
 import { createPinia } from 'pinia';
 import { createSSRApp, h, nextTick } from 'vue';
 import { renderToString } from 'vue/server-renderer';
+import { getThinkingCapability } from '@soundripple/shared';
 import TaskCenter from '@/components/business/task-center/index.vue';
 import { createAppRouter } from '@/router';
 import EpisodeList from '@/views/drama-workspace/components/episode-list/index.vue';
 import ProductionPreview from '@/views/episode-studio/components/production-preview/index.vue';
 import LineReview from '@/views/episode-studio/components/line-review/index.vue';
 import StudioDesk from '@/views/episode-studio/components/studio-desk/index.vue';
+import StudioAgent from '@/views/episode-studio/components/studio-agent/index.vue';
 import AnalysisSubmit from '@/views/episode-studio/components/studio-desk/analysis-submit.vue';
 import StudioProgress from '@/views/episode-studio/components/studio-progress/index.vue';
 import RecentCard from '@/views/workbench/components/recent-card/index.vue';
@@ -82,6 +84,9 @@ it('制作台与最近创作回听同一版成片，保留 TXT 导出且不显�
   expect(desk).toContain('导出成品');
   expect(desk).toContain('WAV');
   expect(desk).toContain('导出 TXT');
+  expect(desk).toContain('WAV + LRC');
+  expect(desk).toMatch(/popover="auto"[^>]*aria-label="音量控制"/);
+  expect(recent).not.toContain('音量控制');
   expect(recent).toContain('回听成品');
   expect(recent).not.toContain('导出成品');
   session.master = undefined;
@@ -117,7 +122,11 @@ it('导出不打断回听，任务中心可取消、换位置、定位文件，�
   const running = await desk();
   for (const item of ['导出中 35%', 'soundripple://master/master-1', '导出 TXT', '取消导出'])
     expect(running).toContain(item);
+  const floating = await renderToString(createSSRApp(TaskCenter).use(instance).use(router));
+  expect(floating).toContain('task-center__glyph');
+  expect(floating).not.toContain('base-crystal-loading');
   const progress = await center();
+  expect(progress).not.toContain('task-center__glyph');
   for (const item of ['成品导出', '35%', '开篇.wav', '取消导出']) expect(progress).toContain(item);
   expect(progress).not.toMatch(/暂停|重试|模拟整集制作/);
   const list = await renderToString(createSSRApp(EpisodeList, { drama, keyword: '', descending: false }).use(instance));
@@ -454,6 +463,38 @@ const configureTextModel = (settings: ReturnType<typeof useSettingsStore>): void
   ];
 };
 
+it('编导输入栏使用当前模型的思考档位，本地预览和无档位模型不显示选择器', async () => {
+  const pinia = createPinia();
+  const settings = useSettingsStore(pinia);
+  configureTextModel(settings);
+  const render = (local = true) =>
+    renderToString(
+      createSSRApp(StudioAgent, {
+        local,
+        source: true,
+        intro: '原稿确认',
+        guide: '',
+        messages: [],
+        selected: 0,
+        busy: false,
+      }).use(pinia)
+    );
+  expect(await render()).not.toContain('思考强度');
+  const current = settings.snapshot.models[0];
+  current.provider = 'deepseek';
+  current.model = 'deepseek-flash';
+  current.capability = getThinkingCapability(current.provider, current.model);
+  const html = await render();
+  expect(html).toContain('默认思考');
+  expect(html).toContain('模型默认（参考档位：高）');
+  expect(html).toMatch(/type="range"[^>]*max="3"[^>]*value="2"/);
+  current.effort = 'max';
+  expect(await render()).toContain('思考强度，最高');
+  expect(await render(false)).not.toContain('思考强度');
+  current.hasKey = false;
+  expect(await render()).not.toContain('思考强度');
+});
+
 it('进入单集前只提取本集一次，重复进入复用建议，确认后不再发送', async () => {
   const pinia = createPinia();
   const studio = useStudioStore(pinia);
@@ -555,6 +596,39 @@ it('未配置模型只能前往设置，确认前展示目标、发送范围和�
   expect(again).toContain('确认重新分析');
 });
 
+it('制作时只展示正在分析的原稿片段，分析与独立复核可分别完成', async () => {
+  const task: EpisodeTask = {
+    mode: 'prepare',
+    dramaId: drama.id,
+    episodeId: drama.episodes[0].id,
+    status: 'running',
+    directed: true,
+    progress: 31,
+    lineCount: 56,
+    activity: { start: 4, end: 8, analyzed: false, reviewed: true, since: Date.now() },
+  };
+  const render = () =>
+    renderToString(
+      createSSRApp(StudioProgress, { task, title: '开篇', count: 12, source: '先前原稿新的一段后续原稿' }).use(
+        createPinia()
+      )
+    );
+  const html = await render();
+  for (const text of [
+    '本段用时',
+    '新的一段',
+    '已复核 56 句',
+    '31%',
+    '识别旁白与对白',
+    '独立复核说话人',
+    '已完成',
+    '进行中',
+  ])
+    expect(html).toContain(text);
+  expect(html).not.toMatch(/先前原稿|后续原稿/);
+  task.status = 'paused';
+  expect(await render()).not.toMatch(/本段用时|新的一段|正在读稿/);
+});
 it('编导只显示已复核的句数，区分模型答复、标注格式和原稿编号错误', async () => {
   const task: EpisodeTask = {
     dramaId: drama.id,

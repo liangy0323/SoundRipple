@@ -58,6 +58,7 @@
               : '告诉我想怎样调整这集…'
         "
         @send="handleSend"
+        @effort="handleEffort"
         @configure="handleConfigure"
       >
         <template v-if="props.selected" #context>
@@ -67,7 +68,8 @@
           /></span>
         </template>
       </ai-prompt-bar>
-      <small>{{
+      <small v-if="effortError" role="alert">思考强度未保存，请重试。</small>
+      <small v-else>{{
         props.content && active
           ? '风险复核会发送台词和角色名，可能计费 · 改派在本地执行'
           : props.local
@@ -83,7 +85,7 @@
 <script setup lang="ts">
 import AiPromptBar from '@/components/business/ai-prompt-bar/index.vue';
 import { useSettingsStore } from '@/stores';
-import type { AiPromptModel, EpisodeSession } from '@/types';
+import type { AiPromptModel, EpisodeSession, ThinkingEffort } from '@/types';
 
 /**
  * 右侧编导始终使用当前集、当前校对选区。
@@ -145,12 +147,14 @@ interface Emits {
 const emits = defineEmits<Emits>();
 const settings = useSettingsStore();
 const text = ref('');
+const effortError = ref(false);
 const active = computed(() => (props.local && settings.isLlmReady ? settings.activeModel : null));
 const model = ref('preview');
 watch(
   active,
   (value) => {
     model.value = value?.id ?? 'preview';
+    effortError.value = false;
   },
   { immediate: true }
 );
@@ -163,8 +167,9 @@ const models = computed<AiPromptModel[]>(() => {
         name: current.label || current.model,
         provider: current.provider,
         model: current.model,
-        levels: [],
-        effort: null,
+        levels: current.capability.levels,
+        defaultLevel: current.capability.defaultLevel ?? undefined,
+        effort: current.effort,
       },
     ];
   const label = props.local ? '本地指令' : '本地预览';
@@ -179,6 +184,15 @@ const prompts = computed(() => {
 const handleConfigure = (): void => {
   settings.settingsTab = 'models';
   settings.isSettingsOpen = true;
+};
+
+const handleEffort = async (id: string, effort: ThinkingEffort | null): Promise<void> => {
+  if (props.busy || active.value?.id !== id) return;
+  try {
+    await settings.setThinkingEffort(effort, id);
+  } catch {
+    if (active.value?.id === id) effortError.value = true;
+  }
 };
 
 const handleSend = (value: string): void => {

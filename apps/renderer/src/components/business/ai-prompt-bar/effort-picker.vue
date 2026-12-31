@@ -2,7 +2,7 @@
   <button
     class="effort-chip"
     type="button"
-    :class="{ 'effort-chip--max': effort === 'max' }"
+    :class="{ 'effort-chip--max': displayEffort === 'max' }"
     :disabled="props.disabled"
     :popovertarget="panelId"
     aria-haspopup="dialog"
@@ -10,7 +10,7 @@
     :title="'思考强度 · ' + label"
   >
     <base-icon icon="Sparkles" :size="14" />
-    <span>{{ effort ? label : '默认思考' }}</span>
+    <span>{{ displayEffort ? label : '默认思考' }}</span>
   </button>
 
   <div
@@ -43,16 +43,20 @@
       <div
         class="effort-panel__track"
         :class="{
-          'effort-panel__track--max': effort === 'max',
+          'effort-panel__track--max': displayEffort === 'max',
           'effort-panel__track--dragging': dragPosition !== null,
         }"
         :style="{ '--ratio': position / (props.levels.length - 1) }"
       >
         <i v-for="level in props.levels" :key="level" aria-hidden="true" />
-        <span v-if="effort && effort !== 'off'" class="effort-panel__fill" aria-hidden="true">
+        <span v-if="displayEffort && displayEffort !== 'off'" class="effort-panel__fill" aria-hidden="true">
           <span v-for="n in 28" :key="n" class="effort-panel__particle" />
         </span>
-        <span v-if="effort || dragPosition !== null" class="effort-panel__thumb" aria-hidden="true" />
+        <span
+          v-if="effort || props.defaultLevel || dragPosition !== null"
+          class="effort-panel__thumb"
+          aria-hidden="true"
+        />
         <input
           type="range"
           min="0"
@@ -103,34 +107,35 @@ const props = defineProps<Props>();
 const panelId = useId();
 const dragPosition = ref<number | null>(null);
 
-const label = computed(() => (effort.value ? THINKING_EFFORT_LABELS[effort.value] : '模型默认'));
+const displayEffort = computed(() =>
+  dragPosition.value === null ? effort.value : props.levels[Math.round(dragPosition.value)]
+);
+const label = computed(() => (displayEffort.value ? THINKING_EFFORT_LABELS[displayEffort.value] : '模型默认'));
 
 const accessibleLabel = computed(() =>
-  !effort.value && props.defaultLevel
+  !displayEffort.value && props.defaultLevel
     ? '模型默认（参考档位：' + THINKING_EFFORT_LABELS[props.defaultLevel] + '）'
     : label.value
 );
 
 const options = computed(() => props.levels.map((value) => ({ value, label: THINKING_EFFORT_LABELS[value] })));
 
-const position = computed(
-  () => dragPosition.value ?? Math.max(0, effort.value ? props.levels.indexOf(effort.value) : 0)
-);
+const position = computed(() => {
+  const level = effort.value ?? props.defaultLevel;
+  return dragPosition.value ?? Math.max(0, level ? props.levels.indexOf(level) : 0);
+});
 
 const handleChoose = (value: string): void => {
   effort.value = props.levels.find((level) => level === value) ?? null;
 };
 
-// 拖动时连续跟随指针，只有跨过档位中点才更新模型偏好。
+// 拖动时预览档位，松手后只保存一次，避免每个中间档位都写入设置。
 const handleSlide = (event: Event): void => {
-  const value = (event.target as HTMLInputElement).valueAsNumber;
-  dragPosition.value = value;
-  const next = props.levels[Math.round(value)];
-  if (effort.value !== next) effort.value = next;
+  dragPosition.value = (event.target as HTMLInputElement).valueAsNumber;
 };
 
 const handleRelease = (event: Event): void => {
-  if (dragPosition.value === null && effort.value) return;
+  if (dragPosition.value === null) return;
 
   const input = event.target as HTMLInputElement;
   const index = Math.round(input.valueAsNumber);

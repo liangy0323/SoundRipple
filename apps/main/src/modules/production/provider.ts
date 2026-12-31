@@ -9,11 +9,19 @@ import type { requestRecording } from './provider-worker';
 import { RecordingFailure } from './failure';
 
 const LINK_LIFETIME = 24 * 60 * 60 * 1000;
-const receipt = z.object({ scope: z.string(), expiresAt: z.int().positive(), url: z.string().min(1).max(16384) });
+const receipt = z.object({
+  scope: z.string(),
+  expiresAt: z.int().positive(),
+  url: z.string().min(1).max(16384),
+  subtitle: z.string().max(16384).optional(),
+});
 const result = z.object({
   id: z.string().regex(/^[\w.:-]{1,180}$/u),
   error: z.null().optional(),
-  content: z.object({ audios: z.array(receipt.pick({ url: true })).length(1) }),
+  content: z.object({
+    audios: z.array(receipt.pick({ url: true })).length(1),
+    subtitles: z.array(z.object({ format: z.string(), url: z.string().max(16384) })).catch([]),
+  }),
   usage: z.object({ duration_ms: z.int().positive().max(360000) }),
 });
 
@@ -111,6 +119,18 @@ export const createRecordingProvider =
           response.status === 410 ? 'RECORDING_EXPIRED' : 'RECORDING_DOWNLOAD',
           response.diagnostic ?? { action: 'download', kind: 'network' }
         );
+
+      // 字幕是可选产物。短时限单独下载，过期或传输失败均不重发录制。
+      if (saved.subtitle && !signal.aborted) {
+        const reply = await send(
+          fork,
+          validate,
+          { action: 'download', url: saved.subtitle, subtitle: true, proxy },
+          signal
+        ).catch(() => undefined);
+        if (reply?.status === 200 && typeof reply.body === 'string')
+          return { audio: response.body, subtitles: reply.body };
+      }
       return { audio: response.body };
     }
 
@@ -136,7 +156,12 @@ export const createRecordingProvider =
     if (response.status !== 200 || !parsed.success) throw new RecordingFailure('RECEIPT_UNKNOWN', diagnostic);
     const { id, content, usage } = parsed.data;
     try {
-      const saved = { scope: input.scope, expiresAt: Date.now() + LINK_LIFETIME, url: content.audios[0].url };
+      const saved = {
+        scope: input.scope,
+        expiresAt: Date.now() + LINK_LIFETIME,
+        url: content.audios[0].url,
+        subtitle: content.subtitles.find((item) => item.format === 'srt')?.url,
+      };
       const encrypted = await codec.encrypt(JSON.stringify(saved));
       return { requestId: id, durationMs: usage.duration_ms, receipt: encrypted.toString('base64') };
     } catch {

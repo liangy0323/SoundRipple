@@ -1,6 +1,6 @@
 import type { ContentSuggestion } from '@soundripple/shared';
 import { utilityProcess } from 'electron';
-import type { ChatConnection, DirectorInput, DirectorJob, DirectorResult, ReviewInput } from '@/types';
+import type { ChatConnection, DirectorInput, DirectorJob, DirectorReport, DirectorResult, ReviewInput } from '@/types';
 import { getAgentWorkerPath } from '@/utils';
 
 /**
@@ -10,7 +10,8 @@ import { getAgentWorkerPath } from '@/utils';
 const runInWorker = <T extends DirectorResult | string | number[] | ContentSuggestion[]>(
   job: DirectorJob,
   config: ChatConnection,
-  signal: AbortSignal
+  signal: AbortSignal,
+  report?: DirectorReport
 ): Promise<T> =>
   new Promise((resolve, reject) => {
     if (signal.aborted) return reject(new Error('DIRECTOR_INTERRUPTED'));
@@ -39,7 +40,24 @@ const runInWorker = <T extends DirectorResult | string | number[] | ContentSugge
     signal.addEventListener('abort', abort, { once: true });
     child.once('exit', abort);
     child.once('error', abort);
-    child.once('message', ({ error, result }) => finish(error, result));
+    child.on('message', ({ error, result, activity }) => {
+      if (settled) return;
+      if (job.kind !== 'analyze' || !activity) return finish(error, result);
+      const { start, end, since, analyzed, reviewed } = activity;
+      if (
+        Number.isSafeInteger(start) &&
+        start >= job.input.offset &&
+        Number.isSafeInteger(end) &&
+        end > start &&
+        end <= job.input.source.length &&
+        Number.isSafeInteger(since) &&
+        since > 0 &&
+        typeof analyzed === 'boolean' &&
+        typeof reviewed === 'boolean'
+      ) {
+        report?.({ start, end, since, analyzed, reviewed });
+      }
+    });
     child.once('spawn', () => {
       // 子进程启动前也可能收到暂停。此时不传密钥和原文。
       if (settled) return child.kill();
@@ -57,8 +75,9 @@ const runInWorker = <T extends DirectorResult | string | number[] | ContentSugge
 export const runDirector = (
   input: DirectorInput,
   config: ChatConnection,
-  signal: AbortSignal
-): Promise<DirectorResult> => runInWorker({ kind: 'analyze', input }, config, signal);
+  signal: AbortSignal,
+  report?: DirectorReport
+): Promise<DirectorResult> => runInWorker({ kind: 'analyze', input }, config, signal, report);
 
 /**
  * 仅请求一次选区归属建议，不写入剧本。无法判断返回空串，取消或响应无效时抛出编导错误码。

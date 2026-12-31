@@ -60,7 +60,7 @@ export const runRecording = async (
     if (step.action === 'merge') {
       const file = await mergeRecordings(db, root, step.assets, signal);
       if (!signal.aborted && current())
-        transaction(db, () => publishMaster(db, task, file.publish(db), file.durationMs));
+        transaction(db, () => publishMaster(db, task, file.publish(db), file.durationMs, root));
       return;
     }
     const context = { taskId: task.id, ordinal: step.step - 1 };
@@ -80,7 +80,7 @@ export const runRecording = async (
     const result = await record({ ...context, action: 'download', scope: step.scope, receipt: step.receipt }, signal);
     if (signal.aborted || !current()) return;
     if (!('audio' in result)) throw new Error('RECORDING_DOWNLOAD');
-    expectRecording(db, task.id, step.step, result.audio);
+    expectRecording(db, task.id, step.step, result.audio, result.subtitles);
     const file = stageRecording(root, result.audio);
     transaction(db, () => {
       attachRecording(db, task.id, step.attempt, step.step, file.publish(db));

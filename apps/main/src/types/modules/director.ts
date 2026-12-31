@@ -1,4 +1,4 @@
-import type { LineRange } from '@soundripple/shared';
+import type { LineRange, StudioTask } from '@soundripple/shared';
 
 /** 编号从 1 开始，仅在同一块原文内有效。 */
 export type DirectorPart = [id: number, text: string];
@@ -88,7 +88,15 @@ export interface DirectorResult {
   lines: LineRange[];
 }
 
+/** 通知当前片段及已成功对齐的标注，不传原文。 */
+export type DirectorReport = (activity: NonNullable<StudioTask['activity']>) => void;
+
 /**
  * 工作区按块派发，scope 只标识用户确认过的模型配置。关闭、归档和暂停都会中止当次调用。
  */
-export type DirectorRunner = (input: DirectorInput, scope: string, signal: AbortSignal) => Promise<DirectorResult>;
+export type DirectorRunner = (
+  input: DirectorInput,
+  scope: string,
+  signal: AbortSignal,
+  report: DirectorReport
+) => Promise<DirectorResult>;

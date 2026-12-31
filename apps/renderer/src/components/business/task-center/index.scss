@@ -1,22 +1,90 @@
 .task-center {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  --dock-x: clamp(12px, var(--dock-right, 24px), 100vw - 64px);
+  --dock-y: clamp(12px, var(--dock-bottom, 24px), 100vh - 98px);
+  right: var(--dock-x);
+  bottom: var(--dock-y);
   z-index: 2;
 
   &__trigger {
     position: relative;
     display: block;
-    width: 54px;
-    height: 54px;
+    width: 52px;
+    height: 52px;
     padding: 0;
     background: transparent;
     border: 0;
     border-radius: 50%;
     color: var(--color-primary);
-    transition: transform var(--duration-fast);
-    &:hover {
-      transform: scale(1.05);
+    app-region: no-drag;
+  }
+
+  &:not(&--compact) {
+    .task-center__trigger {
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      user-select: none;
+      border-radius: 17px;
+      background: linear-gradient(145deg, var(--color-primary), var(--color-primary-solid));
+      color: var(--color-primary-contrast);
+      box-shadow:
+        inset 0 1px 0 #ffffff40,
+        0 4px 14px color-mix(in srgb, var(--color-primary) 24%, transparent),
+        var(--shadow-control);
+      transition: filter var(--duration-fast);
+      cursor: grab;
+      &:hover {
+        filter: brightness(1.07);
+      }
+    }
+    &.task-center--moving .task-center__trigger {
+      cursor: grabbing;
+      box-shadow: var(--shadow-floating);
+    }
+    .task-center__badge {
+      right: -5px;
+      top: -5px;
+      border: 2px solid var(--bg-workspace);
+      height: 21px;
+      min-width: 21px;
+    }
+    .task-center__notice {
+      position: fixed;
+      right: clamp(12px, var(--dock-x), 100vw - 346px);
+      bottom: calc(var(--dock-y) + 64px);
+    }
+    .task-center__panel {
+      position-area: none;
+      position-try-fallbacks: none;
+      margin: 0;
+      right: clamp(12px, var(--dock-x), 100vw - 370px);
+      bottom: calc(var(--dock-y) + 62px);
+      max-height: calc(100vh - var(--dock-y) - 108px);
+    }
+    &[data-below='true'] {
+      .task-center__panel,
+      .task-center__notice {
+        bottom: auto;
+        top: calc(100vh - var(--dock-y) + 10px);
+        max-height: calc(var(--dock-y) - 22px);
+      }
+    }
+    .task-center__list {
+      flex: 1 1 auto;
+      height: auto;
+    }
+  }
+
+  &__glyph {
+    width: 29px;
+    height: 29px;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &__writing {
+      stroke-dasharray: 8;
+      animation: task-writing 1.8s ease-in-out infinite;
     }
   }
 
@@ -227,5 +295,16 @@
 @keyframes task-center-enter {
   from {
     transform: translateY(3px);
+  }
+}
+
+@keyframes task-writing {
+  0%,
+  100% {
+    stroke-dashoffset: 7;
+  }
+  55%,
+  75% {
+    stroke-dashoffset: 0;
   }
 }

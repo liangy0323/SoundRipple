@@ -144,7 +144,7 @@
               />
             </settings-row>
 
-            <settings-row label="同步导出字幕" description="暂不生成 LRC 字幕，可在制作台单独导出演绎稿 TXT">
+            <settings-row label="同步导出字幕" description="导出 WAV 时保存同名 LRC，缺少字幕的台词按录音段时长估算">
               <base-switch
                 :model-value="exportConfig.exportLrcSubtitle"
                 aria-label="同步导出同名 .lrc 时间轴字幕"

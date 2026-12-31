@@ -18,10 +18,20 @@ export type WorkspaceRequest =
   | 'exportMaster'
   | 'revealExport';
 
+/** 成片及分段共用的台词时间轴。 */
+export interface LineTiming {
+  /** 按配音稿顺序记录的句首时间，单位毫秒。 */
+  startsMs: number[];
+  /** 是否有台词缺少直接匹配的字幕起点。 */
+  estimated: boolean;
+}
+
 /**
  * 保存窗口仅授权这一次写入，路径不从任务表恢复。
  */
 export interface MasterExport {
+  /** 已按成片版本冻结的同名字幕，关闭同步导出时省略。 */
+  lrc?: string;
   /**
    * 本次交付的任务编号。
    */
@@ -99,7 +109,9 @@ export type RecordingWork =
 /**
  * 生成与下载分别返回受保护回执和文件内容，密钥只由主进程读取。
  */
-export type RecordingResult = { receipt: string; requestId: string; durationMs: number } | { audio: Uint8Array };
+export type RecordingResult =
+  | { receipt: string; requestId: string; durationMs: number }
+  | { audio: Uint8Array; subtitles?: string };
 
 /**
  * 单次调用没有隐式重发，生成结果不确定时必须核账。

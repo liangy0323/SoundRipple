@@ -3,6 +3,7 @@ import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { MasterExport } from '@/types';
 import { transaction } from './connection';
+import { masterLyrics } from './timeline';
 import { findMaster } from './recordings';
 
 /**
@@ -23,9 +24,16 @@ export const exportTitle = (db: DatabaseSync, root: string, masterId: string): s
 /**
  * 位置选定后再核对一次成片。冻结已核实的源和本次写入权限，不根据后续的剧本改动切换版本。
  */
-export const enqueueExport = (db: DatabaseSync, root: string, masterId: string, target: string): MasterExport => {
+export const enqueueExport = (
+  db: DatabaseSync,
+  root: string,
+  masterId: string,
+  target: string,
+  withLrc = false
+): MasterExport => {
   const file = findMaster(db, root, masterId);
   if (!file) throw new Error('EXPORT_SOURCE');
+  const lrc = withLrc ? masterLyrics(db, root, masterId, file.durationMs) : undefined;
   const id = randomUUID();
   const key = createHash('sha256').update(target.normalize('NFC').toLowerCase()).digest('hex');
   transaction(db, () => {
@@ -39,7 +47,7 @@ export const enqueueExport = (db: DatabaseSync, root: string, masterId: string, 
       key
     );
   });
-  return { id, source: file.path, assetId: basename(file.path), bytes: file.size, target };
+  return { id, lrc, source: file.path, assetId: basename(file.path), bytes: file.size, target };
 };
 
 /**

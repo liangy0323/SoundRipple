@@ -89,11 +89,11 @@ export const registerWorkspaceHandlers = (): WorkspaceManager => {
   handleRendererRequest(IPC_CHANNELS.TASKS_LIST, () => workspace.request('tasks', { action: 'list' }));
   handleRendererRequest(IPC_CHANNELS.TASKS_EXPORT, (win, id: unknown) => {
     if (!z.uuid().safeParse(id).success || typeof id !== 'string') throw new Error('请选择已完成的成品。');
-    return workspace.exportMaster(id, async (filename) => {
+    return workspace.exportMaster(id, async (filename, withLrc) => {
       const result = await dialog.showSaveDialog(win, {
-        title: '导出成品',
+        title: withLrc ? '导出成品和同名 LRC 字幕' : '导出成品',
         buttonLabel: '导出',
-        message: '原始 WAV 音频，已有文件不会被覆盖。',
+        message: withLrc ? '保存 WAV 和同名 LRC，已有文件不会被覆盖。' : '原始 WAV 音频，已有文件不会被覆盖。',
         defaultPath: join(app.getPath('music'), filename),
         filters: [{ name: 'WAV 无损音频', extensions: ['wav'] }],
         properties: ['createDirectory', 'dontAddToRecent'],

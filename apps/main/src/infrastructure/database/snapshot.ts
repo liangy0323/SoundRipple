@@ -6,6 +6,7 @@ import type {
   WorkspaceSnapshot,
   WorkspaceVoice,
 } from '@soundripple/shared';
+import { readTiming } from './timeline';
 import { readPreparation } from './review';
 import { findMaster } from './recordings';
 import { inspectAsset } from './assets';
@@ -50,7 +51,11 @@ export const readWorkspace = (db: DatabaseSync, root: string, retry?: string): W
       const master = masterId && findMaster(db, root, masterId, episodeId);
       if (master) {
         result.stage = 'done';
-        result.master = { id: master.id, durationMs: master.durationMs };
+        result.master = {
+          id: master.id,
+          durationMs: master.durationMs,
+          ...readTiming(db, root, master.id, master.durationMs),
+        };
       }
     }
     return result;

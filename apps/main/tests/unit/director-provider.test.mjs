@@ -41,14 +41,17 @@ const mock = async (t) => {
 
 test('编导仅请求选定文本接口，兼容服务保留用户指定的档位和模型', async (t) => {
   const { calls, send } = await mock(t);
-  for (const [provider, model, effort] of [
+  const cases = [
     ['deepseek', 'deepseek-flash', 'off'],
+    ['deepseek', 'deepseek-flash', 'max'],
+    ['deepseek', 'deepseek-flash', null],
     ['kimi', 'kimi-k3', 'high'],
     ['doubao', 'doubao-seed-2-2-turbo-261215', 'low'],
     ['glm', 'glm-5.3-flash', 'max'],
     ['minimax', 'MiniMax-M3.1-Flash', 'medium'],
     ['custom', 'local', null],
-  ]) {
+  ];
+  for (const [provider, model, effort] of cases) {
     assert.equal(await send({ provider, model, effort }), text);
     const { url, headers, body } = calls.at(-1);
     assert.equal(url, '/v1/chat/completions');
@@ -62,7 +65,7 @@ test('编导仅请求选定文本接口，兼容服务保留用户指定的档�
     else assert.equal(body.reasoning_effort, effort ?? undefined);
     if (provider === 'custom') assert.deepEqual(Object.keys(body), ['model', 'messages']);
   }
-  assert.equal(calls.length, 6);
+  assert.equal(calls.length, cases.length);
 });
 
 test('Gemini、Claude、OpenAI 使用各自的原生请求，只读取完整回答', async (t) => {

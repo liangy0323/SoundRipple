@@ -134,7 +134,7 @@ const fixture = (t, count = 1) => {
     control: (action, item = task()) => queue.request('control', { action, id: item.id, run: item.run }),
     load: () => readWorkspace(db, root, target.id).dramas[0].episodes[0].preparation,
     clear: () => queue.request('clear'),
-    exportMaster: (id, target) => queue.exportMaster(id, target).tasks.at(-1),
+    exportMaster: (id, target, withLrc = false) => queue.exportMaster(id, target, withLrc).tasks.at(-1),
     exports: () => queue.request('list').tasks.filter((item) => item.mode === 'export'),
     close: () => queue.close(),
     restart: () => {
@@ -313,6 +313,7 @@ test('下载失败保留回执，重开只取文件，完成三段后按原文�
   await q.until('done');
   assert.equal(q.calls.length, 7);
   assert.equal(q.load().master.durationMs, 300);
+  assert.deepEqual(q.load().master.startsMs, [0, 100, 200]);
 });
 
 test('重启安全恢复下载，下一笔新录必须重新确认，只有剩余段计费', async (t) => {
@@ -590,4 +591,52 @@ test('已确认的请求正文或参考顺序被替换，已录文件丢失，�
     ['download', 'record']
   );
   assert.equal(q.calls.length, 2);
+});
+
+test('成片按实际帧时长累加每段字幕，重启后回听与同名 LRC 使用相同的时间', async (t) => {
+  const q = fixture(t, 2);
+  let index = 0;
+  q.options.handler = (input) => {
+    if (input.action === 'generate') return receipt(++index);
+    const n = Number(input.receipt.split('-')[1]);
+    return {
+      audio: sample(n),
+      subtitles: '1\n00:00:00,020 --> 00:00:00,095\n第' + n + '句，' + '一盏灯。'.repeat(100),
+    };
+  };
+  q.start();
+  await q.until('done');
+  const master = q.task().recording.master;
+  assert.deepEqual(master.startsMs, [20, 120]);
+  assert.equal(master.estimated, false);
+  q.restart();
+  assert.deepEqual(q.load().master, master);
+  const folder = realpathSync.native(mkdtempSync(join(tmpdir(), 'sr-subtitles-')));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  q.clear();
+  const out = join(folder, '成片.WAV');
+  const task = q.exportMaster(master.id, out, true);
+  assert.doesNotMatch(JSON.stringify(task), /一盏灯/);
+  await q.until('done');
+  const lrc = readFileSync(join(folder, '成片.lrc'), 'utf8');
+  assert.match(lrc, /^\[00:00\.02\]第1句/);
+  assert.match(lrc, /\r\n\[00:00\.12\]第2句/);
+  assert.deepEqual(readFileSync(out), readFileSync(findMaster(q.db, q.root, master.id).path));
+  writeFileSync(findMaster(q.db, q.root, master.id).path, '损坏');
+  q.restart();
+  assert.ok(q.preview().segments.every((item) => item.action === 'reuse'));
+  q.start();
+  await q.until('done');
+  assert.deepEqual(q.load().master.startsMs, [20, 120]);
+  assert.equal(q.load().master.estimated, false);
+  q.db.prepare("UPDATE task_steps SET checkpoint_json=NULL WHERE phase='segment'").run();
+  q.db
+    .prepare(
+      "UPDATE task_steps SET checkpoint_json=json_remove(checkpoint_json,'$.recording.master.startsMs') WHERE step_no=1"
+    )
+    .run();
+  const old = q.load().master;
+  assert.deepEqual(old.startsMs, [0, 100]);
+  assert.equal(old.estimated, true);
+  assert.equal(q.calls.length, 4);
 });

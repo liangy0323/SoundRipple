@@ -20,8 +20,8 @@ const setup = (t) => {
   fs.writeFileSync(source, raw);
   const controller = new AbortController();
   const assetId = createHash('sha256').update(raw).digest('hex');
-  const run = (progress = () => {}) =>
-    exportWave({ source, target, assetId, bytes: raw.length, signal: controller.signal, progress });
+  const run = (progress = () => {}, lrc) =>
+    exportWave({ source, target, lrc, assetId, bytes: raw.length, signal: controller.signal, progress });
   return { root, folder, source, target, raw, controller, run };
 };
 
@@ -155,4 +155,28 @@ test('导出前目录被替换为联接或符号链接，拒绝写入新目标',
   fs.symlinkSync(other, folder, 'junction');
   await assert.rejects(run(), { message: 'EXPORT_ACCESS' });
   assert.deepEqual(fs.readdirSync(other), []);
+});
+
+test('同步字幕不覆盖已有 LRC，关闭后只保存音频', async (t) => {
+  const { run, folder, raw, target } = setup(t);
+  const lyric = target.replace(/\.wav$/, '.lrc');
+  fs.writeFileSync(lyric, 'existing');
+  await assert.rejects(run(undefined, '新字幕'), /EXPORT_EXISTS/);
+  assert.equal(fs.existsSync(target), false);
+  await run();
+  assert.deepEqual(fs.readFileSync(target), raw);
+  assert.equal(fs.readFileSync(lyric, 'utf8'), 'existing');
+  assert.equal(fs.readdirSync(folder).length, 2);
+});
+
+test('发布 WAV 失败时撤回本次字幕，保留外部已有文件', async (t) => {
+  const { run, folder, target } = setup(t);
+  await assert.rejects(
+    run((p) => {
+      if (p === 95) fs.writeFileSync(target, 'existing');
+    }, '新字幕'),
+    /EXPORT_EXISTS/
+  );
+  assert.equal(fs.readFileSync(target, 'utf8'), 'existing');
+  assert.equal(fs.readdirSync(folder).length, 1);
 });

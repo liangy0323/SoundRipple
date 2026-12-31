@@ -1,6 +1,6 @@
 # 渲染内核与性能
 
-适用于 [apps/renderer/src/engine](../../../apps/renderer/src/engine/)。当前入口包括[录音与音波](../../../apps/renderer/src/engine/voice-wave/)和[球体动效](../../../apps/renderer/src/engine/crystalized-ball/)。
+适用于 [apps/renderer/src/engine](../../../apps/renderer/src/engine/)。当前入口包括[录音与音波](../../../apps/renderer/src/engine/voice-wave/)、[制作进度粒子动效](../../../apps/renderer/src/engine/crystal-dust/)和[球体动效](../../../apps/renderer/src/engine/crystalized-ball/)。
 
 ## 依赖与帧循环
 

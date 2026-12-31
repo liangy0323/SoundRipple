@@ -77,7 +77,7 @@ export class WorkspaceManager {
    */
   async exportMaster(
     masterId: string,
-    choose: (filename: string) => Promise<string | null>
+    choose: (filename: string, withLrc: boolean) => Promise<string | null>
   ): Promise<TaskSnapshot | null> {
     if (this.choosingExport || this.busy) throw new SettingsError('正在选择位置或切换工作区，请稍后再试。');
     this.choosingExport = true;
@@ -88,11 +88,12 @@ export class WorkspaceManager {
       const title = await workspace.request('exportTitle', masterId).catch(() => {
         throw new SettingsError('成品已变化或无法读取，请重新打开本集。');
       });
-      const selected = await choose(waveName(String(title)));
+      const { withLrc } = this.settings().read();
+      const selected = await choose(waveName(String(title)), withLrc);
       if (!selected) return null;
       const target = await waveTarget(selected, source);
       if (this.busy || workspace !== this.current) throw new SettingsError('工作区已变化，请重新选择成品。');
-      return (await workspace.request('exportMaster', { masterId, target }).catch(() => {
+      return (await workspace.request('exportMaster', { masterId, target, withLrc }).catch(() => {
         throw new SettingsError('成品已变化或该位置正在导出，请核对后换个文件名重试。');
       })) as TaskSnapshot;
     } catch (error) {
@@ -127,7 +128,7 @@ export class WorkspaceManager {
   };
 
   // 重新从设置读取当前模型。密钥和代理仅随本块交给编导进程，绝不进入工作区队列。
-  private readonly direct: DirectorRunner = async (input, scope, signal) => {
+  private readonly direct: DirectorRunner = async (input, scope, signal, report) => {
     const service = this.settings();
     const { runDirector } = await import('@/agent');
     const check = () => {
@@ -138,7 +139,7 @@ export class WorkspaceManager {
       check();
       const config = await service.chatConnection();
       check();
-      const result = await runDirector(input, config, signal);
+      const result = await runDirector(input, config, signal, report);
       check();
       return result;
     } catch (error) {

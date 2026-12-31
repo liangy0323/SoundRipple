@@ -61,6 +61,7 @@ const failure = (error: unknown): Error => {
  * 百分比仅上报到 99，调用方登记交付成功后再置满。错误只返回业务码，避免泄露本地路径。
  */
 export const exportWave = async (input: {
+  lrc?: string;
   source: string;
   target: string;
   assetId: string;
@@ -70,6 +71,8 @@ export const exportWave = async (input: {
 }): Promise<void> => {
   const { source, target, assetId, bytes, signal, progress } = input;
   const folder = dirname(target);
+  const lyrics = input.lrc === undefined ? undefined : target.replace(/\.wav$/i, '.lrc');
+  if (lyrics === target) throw new Error('EXPORT_ACCESS');
   const stage = join(folder, '.soundripple-' + randomUUID() + '.part');
   const check = (): void => {
     if (signal.aborted) throw new Error('EXPORT_CANCELLED');
@@ -92,7 +95,8 @@ export const exportWave = async (input: {
         throw new Error('EXPORT_ACCESS');
     };
     guard();
-    if (lstatSync(target, { throwIfNoEntry: false })) throw new Error('EXPORT_EXISTS');
+    if (lstatSync(target, { throwIfNoEntry: false }) || (lyrics && lstatSync(lyrics, { throwIfNoEntry: false })))
+      throw new Error('EXPORT_EXISTS');
 
     const buffer = Buffer.allocUnsafe(512 * 1024);
     const copy = async (from: number, to: number, start: number, end: number): Promise<void> => {
@@ -135,6 +139,9 @@ export const exportWave = async (input: {
       }
     };
 
+    // 先验完大文件，再独占写入小文件。任一步失败或取消只回收本任务创建的文件。
+    let subtitle: number | undefined;
+    let delivered = false;
     const staged = openSync(stage, 'wx+', 0o600);
     try {
       const original = openSource(source, bytes);
@@ -144,9 +151,22 @@ export const exportWave = async (input: {
         closeSync(original);
       }
       guard();
+      if (lyrics && input.lrc !== undefined) {
+        subtitle = openSync(lyrics, 'wx+', 0o600);
+        const data = Buffer.from(input.lrc, 'utf8');
+        const { bytesWritten } = await writeBlock(subtitle, data, 0, data.length, 0);
+        if (bytesWritten !== data.length) throw new Error('EXPORT_FAILED');
+        await flush(subtitle);
+        const verify = Buffer.alloc(data.length);
+        await readBlock(subtitle, verify, 0, data.length, 0);
+        if (!verify.equals(data)) throw new Error('EXPORT_FAILED');
+        guard();
+        if (!matches(lyrics, subtitle)) throw new Error('EXPORT_ACCESS');
+      }
       if (!matches(stage, staged)) throw new Error('EXPORT_ACCESS');
       try {
         linkSync(stage, target);
+        delivered = true;
         return;
       } catch (error) {
         if (!['ENOSYS', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EXDEV', 'EINVAL', 'UNKNOWN'].includes(codeOf(error)))
@@ -161,12 +181,18 @@ export const exportWave = async (input: {
         await copy(staged, output, 95, 99);
         guard();
         if (!matches(target, output)) throw new Error('EXPORT_ACCESS');
+        if (lyrics && subtitle !== undefined && !matches(lyrics, subtitle)) throw new Error('EXPORT_ACCESS');
         published = true;
+        delivered = true;
       } finally {
         release(target, output, !published);
       }
     } finally {
-      release(stage, staged, true);
+      try {
+        if (lyrics && subtitle !== undefined) release(lyrics, subtitle, !delivered);
+      } finally {
+        release(stage, staged, true);
+      }
     }
   } catch (error) {
     throw failure(error);

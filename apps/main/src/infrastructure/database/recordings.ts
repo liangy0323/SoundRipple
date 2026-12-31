@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ProductionMaster, RecordingDiagnostic, StudioTask, TaskStart } from '@soundripple/shared';
 import type { ProductionVoice, RecordingPart, RecordingResult, RecordingWork } from '@/types';
 import { recoverRecording, validRecording } from '@/infrastructure/audio';
+import { masterTiming, segmentTiming } from './timeline';
 import { transaction } from './connection';
 import { enqueue, settle } from './tasks';
 import { verifyCast } from './casting';
@@ -274,7 +275,13 @@ export const attachRecording = (db: DatabaseSync, id: string, attempt: string, s
     Date.now(),
     attempt
   );
-  db.prepare("UPDATE task_steps SET state='done',checkpoint_json=NULL WHERE task_id=? AND step_no=?").run(id, step);
+
+  // 重新下载可能由另一份方案完成。时间戳随原请求复用，不改变原任务的执行状态。
+  db.prepare(
+    `UPDATE task_steps SET checkpoint_json=(SELECT checkpoint_json FROM task_steps WHERE task_id=? AND step_no=?)
+    WHERE (task_id,step_no)=(SELECT task_id,step_no FROM attempts WHERE id=?)`
+  ).run(id, step, attempt);
+  db.prepare("UPDATE task_steps SET state='done' WHERE task_id=? AND step_no=?").run(id, step);
   db.prepare('UPDATE segments SET asset_id=? WHERE task_id=? AND step_no=? AND attempt_id=?').run(
     asset,
     id,
@@ -287,8 +294,12 @@ export const attachRecording = (db: DatabaseSync, id: string, attempt: string, s
 /**
  * 文件写盘前登记摘要。若进程在重命名后、登记业务引用前中断，重开可直接校验文件。
  */
-export const expectRecording = (db: DatabaseSync, id: string, step: number, audio: Uint8Array): void => {
-  const expected = { hash: createHash('sha256').update(audio).digest('hex'), size: audio.byteLength };
+export const expectRecording = (db: DatabaseSync, id: string, step: number, audio: Uint8Array, srt?: string): void => {
+  const expected = {
+    timing: segmentTiming(db, id, step, audio, srt),
+    hash: createHash('sha256').update(audio).digest('hex'),
+    size: audio.byteLength,
+  };
   db.prepare("UPDATE task_steps SET checkpoint_json=? WHERE task_id=? AND step_no=? AND state='running'").run(
     JSON.stringify(expected),
     id,
@@ -335,9 +346,15 @@ export const verifyRecordedParts = (db: DatabaseSync, root: string, id: string):
 /**
  * 顺序合成成功后再一次发布成片及每个来源，旧成片从不覆写。
  */
-export const publishMaster = (db: DatabaseSync, task: StudioTask, asset: string, durationMs: number): void => {
+export const publishMaster = (
+  db: DatabaseSync,
+  task: StudioTask,
+  asset: string,
+  durationMs: number,
+  root: string
+): void => {
   recordingScope(db, task);
-  const master = { id: randomUUID(), durationMs };
+  const master = { id: randomUUID(), durationMs, ...masterTiming(db, root, task.id, durationMs) };
   db.prepare('INSERT INTO masters VALUES(?,?,?,?,?)').run(master.id, task.id, asset, durationMs, Date.now());
   db.prepare('INSERT INTO master_parts SELECT ?,task_id,step_no,asset_id FROM segments WHERE task_id=?').run(
     master.id,

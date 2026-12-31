@@ -26,6 +26,8 @@ interface Props {
    * 关闭动画后保留静态画面。
    */
   animated?: boolean;
+  /** 制作进度使用 FoleyStage 的通透粒子效果。 */
+  dust?: boolean;
   /**
    * 正方形画布的期望边长，单位为 CSS 像素，空间不足时自动缩小。
    */
@@ -62,7 +64,9 @@ watch(
 
 onMounted(async () => {
   try {
-    const { mountCrystalizedBall } = await import('@/engine/crystalized-ball');
+    const { mountCrystalizedBall } = props.dust
+      ? await import('@/engine/crystal-dust')
+      : await import('@/engine/crystalized-ball');
     if (canvasRef.value) ball = mountCrystalizedBall(canvasRef.value, props.animated);
   } catch {
     // 图形设备不可用时保留普通加载指示，不中断调用方的任务。
