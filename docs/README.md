@@ -2,9 +2,18 @@
 
 首次运行看[本地开发](./guides/local-development.md)，提交或打包前看[构建与验证](./guides/build.md)。编码助手从仓库根目录的 [AGENTS.md](../AGENTS.md) 进入。
 
-## 按功能找文档
+## 发布桌面版
 
 发布桌面版请看[GitHub Release 操作与验收](./guides/publish.md)。
+
+## 发布试听页
+
+1. 首次发布前，在仓库的 **Settings → Pages → Build and deployment** 中将 **Source** 设为 **GitHub Actions**。
+2. 用浏览器打开 [site/index.html](../site/index.html) 核对作品顺序和播放效果。封面已内嵌，音频从腾讯云 COS 加载。`site/` 下只放可公开访问的网页资源。
+3. 将页面修改推送到 `main` 后，[Pages 工作流](../.github/workflows/pages.yml) 会单独部署 `site/`。需要补发时，在 **Actions → Pages → Run workflow** 选择 `main`。
+4. 打开[在线试听页](https://liangy0323.github.io/SoundRipple/)，确认三部作品能切换、播放和拖动进度。更新页面无需创建版本标签。
+
+## 按功能找文档
 
 | 要解决的问题                             | 先读                                      | 实现与排查                                  |
 | ---------------------------------------- | ----------------------------------------- | ------------------------------------------- |

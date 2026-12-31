@@ -17,7 +17,7 @@ AI 编导只负责厘清「谁在说什么」，声音表演交给 **火山引�
 [![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-555555)](#桌面打包)
 
-[下载桌面版](https://github.com/liangy0323/SoundRipple/releases/latest) · [核心特性](#核心特性) · [创作流程](#创作流程) · [架构设计](#架构设计) · [快速开始](#快速开始) · [开发与打包](#开发与打包) · [文档导航](#文档导航)
+[在线试听](https://liangy0323.github.io/SoundRipple/) · [下载桌面版](https://github.com/liangy0323/SoundRipple/releases/latest) · [核心特性](#核心特性) · [创作流程](#创作流程) · [架构设计](#架构设计) · [快速开始](#快速开始) · [开发与打包](#开发与打包) · [文档导航](#文档导航)
 
 </div>
 
