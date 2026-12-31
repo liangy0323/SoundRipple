@@ -10,7 +10,7 @@
     <td width="50%" align="center" valign="top">
       <h3><a href="https://liangy0323.github.io/SoundRipple/">🎧 在线试听</a></h3>
       <p>三部作品，免安装</p>
-      <a href="https://liangy0323.github.io/SoundRipple/"><img src="./docs/images/listen.webp" alt="打开试听页，收听《许愿池的王八少女》《一剑独尊》《提前30秒》" /></a>
+      <a href="https://liangy0323.github.io/SoundRipple/"><img src="./docs/images/listen.webp" alt="打开试听页，收听《许愿池的少女》《一剑独尊》《提前30秒》" /></a>
     </td>
     <td width="50%" align="center" valign="top">
       <h3><a href="https://github.com/liangy0323/SoundRipple/releases/latest">⬇️ 下载安装</a></h3>
