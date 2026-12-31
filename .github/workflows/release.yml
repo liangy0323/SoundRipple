@@ -3,10 +3,11 @@ name: Release
 on:
   push:
     tags: ['v*']
-    # 主分支改动打包链路时先预演。分支推送永远不会发布。
+    # 主分支更新版本说明或打包链路时先预演。分支推送永远不会发布。
     branches: [main]
     paths:
       - '.github/workflows/release.yml'
+      - 'docs/releases/v*.md'
       - 'apps/main/electron-builder.yml'
       - 'apps/main/build/**'
       - 'scripts/release-helper.mjs'
@@ -77,7 +78,7 @@ jobs:
           - target: windows-x64
             os: windows-latest
           - target: macos-arm64
-            os: macos-latest
+            os: macos-15
           - target: macos-x64
             os: macos-15-intel
     steps:

@@ -1,6 +1,6 @@
 {
   "name": "@soundripple/preload",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "SoundRipple Electron IPC bridge",
   "main": "./dist/index.js",
