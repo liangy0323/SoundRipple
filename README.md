@@ -1,25 +1,36 @@
-<div align="center">
+<h1 align="center">
+  <img src="./resources/brand/soundripple.svg" alt="" width="42" height="42" align="absmiddle" />
+  SoundRipple
+</h1>
 
-<img src="./resources/brand/soundripple.svg" alt="SoundRipple Logo" width="88" height="88" />
+<p align="center">声漾 · 把小说做成多人有声剧的 AI 桌面工作台</p>
 
-# SoundRipple（声漾）
+<table>
+  <tr>
+    <td width="50%" align="center" valign="top">
+      <h3><a href="https://liangy0323.github.io/SoundRipple/">🎧 在线试听</a></h3>
+      <p>三部作品，免安装</p>
+      <a href="https://liangy0323.github.io/SoundRipple/"><img src="./docs/images/listen.webp" alt="打开试听页，收听《许愿池的王八少女》《一剑独尊》《提前30秒》" /></a>
+    </td>
+    <td width="50%" align="center" valign="top">
+      <h3><a href="https://github.com/liangy0323/SoundRipple/releases/latest">⬇️ 下载安装</a></h3>
+      <p>Windows · macOS</p>
+      <a href="https://github.com/liangy0323/SoundRipple/releases/latest"><img src="./docs/images/workbench.webp" alt="SoundRipple 工作台预览，点击下载最新版桌面应用" /></a>
+    </td>
+  </tr>
+</table>
 
-**本地优先的 AI 精品多人有声剧桌面工作台**
+## 安装指南
 
-AI 编导只负责厘清「谁在说什么」，声音表演交给 **火山引擎 Seed Audio 1.5**。<br />
-从原稿导入、双通校对、角色选声与音色克隆，到后台分段录制与 48kHz 无损 WAV 合成，全流程本地可控、计费透明。
+在 [最新正式版](https://github.com/liangy0323/SoundRipple/releases/latest) 的 **Assets** 中按系统选择安装包。安装后按[首次配置](#首次配置)设置创作空间和模型。
 
-[![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
-[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Rsbuild](https://img.shields.io/badge/Rsbuild-2.3-FF8B00)](https://rsbuild.dev/)
-[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
-[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-555555)](#桌面打包)
+| 系统                         | 安装包文件名结尾     |
+| ---------------------------- | -------------------- |
+| Windows x64                  | `-win-x64-setup.exe` |
+| macOS · Apple 芯片（M 系列） | `-mac-arm64.dmg`     |
+| macOS · Intel 芯片           | `-mac-x64.dmg`       |
 
-[在线试听](https://liangy0323.github.io/SoundRipple/) · [下载桌面版](https://github.com/liangy0323/SoundRipple/releases/latest) · [核心特性](#核心特性) · [创作流程](#创作流程) · [架构设计](#架构设计) · [快速开始](#快速开始) · [开发与打包](#开发与打包) · [文档导航](#文档导航)
-
-</div>
+[核心特性](#核心特性) · [创作流程](#创作流程) · [架构设计](#架构设计) · [快速开始](#快速开始) · [开发与打包](#开发与打包) · [文档导航](#文档导航)
 
 ---
 
@@ -233,6 +244,14 @@ pnpm dev
 ---
 
 ## 技术栈
+
+[![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Vue](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Rsbuild](https://img.shields.io/badge/Rsbuild-2.3-FF8B00)](https://rsbuild.dev/)
+[![Node.js](https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)](https://nodejs.org/api/sqlite.html)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20macOS-555555)](#桌面打包)
 
 | 层级               | 技术选型                                                                                                      |
 | :----------------- | :------------------------------------------------------------------------------------------------------------ |
